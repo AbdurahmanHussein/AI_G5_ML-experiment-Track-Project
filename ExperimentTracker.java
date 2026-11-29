@@ -1,4 +1,5 @@
 import java.util.ArrayList;
+import java.util.Comparator;
 
 public class ExperimentTracker {
     private final InMemoryExperimentRepository repository = new InMemoryExperimentRepository();
@@ -39,6 +40,7 @@ public class ExperimentTracker {
                 found.add(e);
             }
         }
+        found.sort(Comparator.comparingInt(Experiment::getId));
         return found;
     }
 
