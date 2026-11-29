@@ -68,10 +68,16 @@ public class Experiment {
           .append("\n  Model: ").append(model.getSummary())
           .append("\n  Date: ").append(date)
           .append("\n  Parameters:");
+        if (parameters.isEmpty()) {
+            sb.append("\n    (no parameters recorded)");
+        }
         for (Parameter p : parameters) {
             sb.append("\n    - ").append(p);
         }
         sb.append("\n  Results:");
+        if (results.isEmpty()) {
+            sb.append("\n    (no results recorded)");
+        }
         for (EvaluationResult r : results) {
             sb.append("\n    - ").append(r);
         }
