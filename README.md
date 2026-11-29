@@ -4,7 +4,7 @@ A Java console application for recording, evaluating, searching, updating, and d
 
 ## Initial commit attribution
 
-The team members supplied the initial MLTrack source files. Abdurahman collected the files and used Copilot in VS Code to commit and push them to GitHub. The [initial commit](https://github.com/AbdurahmanHussein/AI_G5_ML-experiment-Track-Project/commit/cfc3d8a) lists Copilot as a co-author. That label records commit attribution and does not identify who wrote individual lines.
+The team members supplied the initial MLTrack source files. Project lead (Abdurahman) collected the files and used Copilot in VS Code to commit and push them to GitHub. The [initial commit](https://github.com/AbdurahmanHussein/AI_G5_ML-experiment-Track-Project/commit/cfc3d8a) lists Copilot as a co-author. That label records commit attribution and does not identify who wrote individual lines.
 
 ## Features
 
