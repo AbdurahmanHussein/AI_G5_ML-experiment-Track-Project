@@ -1,0 +1,8 @@
+Experiment ID,Experiment name,Model type,Model name,Max depth,Layers,Date,Parameters,Results,Dataset ID,Dataset name
+301,Iris Tree Baseline,Decision Tree,Iris Tree,3,,2026-11-24,seed=42,accuracy=0.91;loss=0.23,IRIS,Iris
+302,Iris Network,Neural Network,Iris Network,,2,2026-11-24,learning_rate=0.01;batch_size=32,accuracy=0.94;loss=0.15,IRIS,Iris
+303,Iris Tree Repeat,Decision Tree,Iris Tree Repeat,3,,2026-11-25,seed=42,accuracy=0.91;loss=0.21,IRIS,Iris
+304,Iris Metrics Pending,Decision Tree,Iris Pending,5,,2026-11-25,seed=42,,IRIS,Iris
+305,Digits Network,Neural Network,Digits Network,,3,2026-11-25,learning_rate=0.005;batch_size=64,accuracy=0.98;loss=0.09,DIGITS,"Digits, small sample"
+306,Unlinked Tree,Decision Tree,Unlinked Tree,4,,2026-11-26,,accuracy=0.83,,
+307,Iris Deep Tree,Decision Tree,Iris Deep Tree,6,,2026-11-26,seed=42,accuracy=0.88;loss=0.29,IRIS,Iris

@@ -8,8 +8,9 @@ import java.util.function.BiConsumer;
 
 /** One CSV row per experiment. The console accepts single-line text fields. */
 final class ExperimentCsv {
-    private static final String HEADER =
+    private static final String LEGACY_HEADER =
         "Experiment ID,Experiment name,Model type,Model name,Max depth,Layers,Date,Parameters,Results";
+    private static final String HEADER = LEGACY_HEADER + ",Dataset ID,Dataset name";
     private final Path file;
 
     ExperimentCsv(Path file) {
@@ -19,13 +20,17 @@ final class ExperimentCsv {
     void load(ExperimentTracker tracker) throws IOException {
         if (Files.notExists(file)) return;
         try (BufferedReader input = Files.newBufferedReader(file)) {
-            if (!HEADER.equals(input.readLine())) throw new IOException("Unexpected CSV header");
+            String header = input.readLine();
+            if (!HEADER.equals(header) && !LEGACY_HEADER.equals(header)) {
+                throw new IOException("Unexpected CSV header");
+            }
+            boolean hasDatasetColumns = HEADER.equals(header);
             String line;
             int row = 1;
             while ((line = input.readLine()) != null) {
                 row++;
                 try {
-                    Experiment experiment = decode(splitRow(line));
+                    Experiment experiment = decode(splitRow(line), hasDatasetColumns);
                     if (!tracker.addExperiment(experiment)) throw new IllegalArgumentException("Duplicate ID");
                 } catch (IllegalArgumentException error) {
                     throw new IOException("Invalid CSV row " + row + ": " + error.getMessage(), error);
@@ -68,22 +73,30 @@ final class ExperimentCsv {
         StringJoiner results = new StringJoiner(";");
         for (EvaluationResult r : e.getResults()) results.add(pair(r.getMetricName(), r.getValue()));
         StringJoiner row = new StringJoiner(",");
+        Dataset dataset = e.getDataset();
         for (String field : List.of(Integer.toString(e.getId()), e.getName(), type, model.getName(),
-                depth, layers, e.getDate(), parameters.toString(), results.toString())) {
+                depth, layers, e.getDate(), parameters.toString(), results.toString(),
+                dataset == null ? "" : dataset.getId(), dataset == null ? "" : dataset.getName())) {
             row.add(field.contains(",") || field.contains("\"") ?
                     "\"" + field.replace("\"", "\"\"") + "\"" : field);
         }
         return row.toString();
     }
 
-    private static Experiment decode(List<String> f) {
-        if (f.size() != 9) throw new IllegalArgumentException("Expected nine fields");
+    private static Experiment decode(List<String> f, boolean hasDatasetColumns) {
+        int expectedFields = hasDatasetColumns ? 11 : 9;
+        if (f.size() != expectedFields) {
+            throw new IllegalArgumentException("Expected " + expectedFields + " fields");
+        }
         Model model = switch (f.get(2)) {
             case "Decision Tree" -> new DecisionTree(f.get(3), Integer.parseInt(f.get(4)));
             case "Neural Network" -> new NeuralNetwork(f.get(3), Integer.parseInt(f.get(5)));
             default -> throw new IllegalArgumentException("Unknown model type");
         };
         Experiment e = new Experiment(Integer.parseInt(f.get(0)), f.get(1), model, f.get(6));
+        if (hasDatasetColumns && (!f.get(9).isEmpty() || !f.get(10).isEmpty())) {
+            e.setDataset(new Dataset(f.get(9), f.get(10)));
+        }
         readPairs(f.get(7), (name, value) -> e.addParameter(new Parameter(name, value)));
         readPairs(f.get(8), (name, value) -> e.addResult(new EvaluationResult(name, value)));
         return e;
