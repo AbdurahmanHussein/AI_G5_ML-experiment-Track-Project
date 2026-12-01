@@ -58,11 +58,13 @@ Download and extract the [JavaFX SDK](https://openjfx.io/openjfx-docs/install-ja
 
 ```powershell
 $fx = 'C:\path\to\javafx-sdk-21\lib'
-javac --module-path $fx --add-modules javafx.controls -d out (Get-ChildItem -File -Filter *.java).FullName gui/MlTrackApp.java
+javac --module-path $fx --add-modules javafx.controls -d out (Get-ChildItem -File -Path .,gui -Filter *.java).FullName
 java --module-path $fx --add-modules javafx.controls -cp out MlTrackApp
 ```
 
 The app opens `experiments.csv` in the working directory. To try the form with sample data, copy `examples/comparison-runs.csv` to a scratch location and pass that copy's path after `MlTrackApp` in the launch command. Use one editor at a time for each CSV. Select a saved row to inspect its parameters and results.
+
+Open the **Compare trials** tab to rank runs in a table and bar chart. Enter a dataset ID or leave it blank for all datasets. For the sample runs, try `IRIS` with `accuracy` and **Higher is better**. Runs 302, 301, 303, and 307 should appear in order, with 301 and 303 flagged as repeated configurations.
 
 ## Example workflow
 

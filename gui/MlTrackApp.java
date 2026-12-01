@@ -18,6 +18,8 @@ import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
@@ -44,11 +46,13 @@ public final class MlTrackApp extends Application {
         Label status = new Label();
         status.setWrapText(true);
         GridPane form = createForm(status);
+        TrialComparisonPane comparison = new TrialComparisonPane(tracker);
         try {
             csv.load(tracker);
             refreshRuns();
         } catch (IOException error) {
             form.setDisable(true);
+            comparison.setDisable(true);
             status.setText("Could not open the CSV: " + error.getMessage());
         }
 
@@ -76,9 +80,19 @@ public final class MlTrackApp extends Application {
         split.setDividerPositions(0.36);
         Label fileLabel = new Label(dataFile.toString());
         fileLabel.setWrapText(true);
-        VBox root = new VBox(8, fileLabel, split, status);
-        root.setPadding(new Insets(12));
+        VBox experiments = new VBox(8, split, status);
+        experiments.setPadding(new Insets(8, 0, 0, 0));
         VBox.setVgrow(split, Priority.ALWAYS);
+        Tab experimentTab = new Tab("Experiments", experiments);
+        Tab comparisonTab = new Tab("Compare trials", comparison);
+        comparisonTab.setOnSelectionChanged(event -> {
+            if (comparisonTab.isSelected()) comparison.refresh();
+        });
+        TabPane tabs = new TabPane(experimentTab, comparisonTab);
+        tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        VBox root = new VBox(8, fileLabel, tabs);
+        root.setPadding(new Insets(12));
+        VBox.setVgrow(tabs, Priority.ALWAYS);
         stage.setTitle("MLTrack");
         stage.setScene(new Scene(root, 1080, 620));
         stage.show();
@@ -169,8 +183,8 @@ public final class MlTrackApp extends Application {
         runs.setAll(tracker.getAll().stream().sorted(Comparator.comparingInt(Experiment::getId)).toList());
     }
 
-    private static <T> TableColumn<Experiment, T> column(String title, Function<Experiment, T> value, double width) {
-        TableColumn<Experiment, T> column = new TableColumn<>(title);
+    static <R, T> TableColumn<R, T> column(String title, Function<R, T> value, double width) {
+        TableColumn<R, T> column = new TableColumn<>(title);
         column.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(value.apply(cell.getValue())));
         column.setPrefWidth(width);
         return column;
