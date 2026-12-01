@@ -52,6 +52,18 @@ java Main
 
 Enter menu options and follow the prompts to manage experiments.
 
+## Run the JavaFX interface on Windows
+
+Download and extract the [JavaFX SDK](https://openjfx.io/openjfx-docs/install-javafx) for your operating system. With JavaFX 21, use JDK 21 or newer. From the project root in PowerShell, set `$fx` to the SDK's `lib` folder:
+
+```powershell
+$fx = 'C:\path\to\javafx-sdk-21\lib'
+javac --module-path $fx --add-modules javafx.controls -d out (Get-ChildItem -File -Filter *.java).FullName gui/MlTrackApp.java
+java --module-path $fx --add-modules javafx.controls -cp out MlTrackApp
+```
+
+The app opens `experiments.csv` in the working directory. To try the form with sample data, copy `examples/comparison-runs.csv` to a scratch location and pass that copy's path after `MlTrackApp` in the launch command. Use one editor at a time for each CSV. Select a saved row to inspect its parameters and results.
+
 ## Example workflow
 
 1. Start the application.
