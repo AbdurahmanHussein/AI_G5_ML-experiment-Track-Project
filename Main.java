@@ -3,6 +3,7 @@ import java.util.List;
 import java.util.Scanner;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.LocalDate;
 
 public class Main {
     private static final Scanner scanner = new Scanner(System.in);
@@ -15,6 +16,8 @@ public class Main {
         try {
             csv.load(tracker);
             runMenu();
+        } catch (java.util.NoSuchElementException endOfInput) {
+            System.out.println("\nTerminal input ended. Any unfinished entry was discarded.");
         } catch (IOException error) {
             System.err.println("Storage error: " + error.getMessage());
             System.err.println("MLTrack closed. Check the data file before trying again.");
@@ -91,29 +94,33 @@ public class Main {
 
         String name = readText("Experiment name: ");
         Model model = readModel();
-        String date = readText("Date (e.g. 2026-11-17): ");
+        String date = readWithDefault("Date (YYYY-MM-DD)", LocalDate.now().toString());
 
         Experiment experiment = new Experiment(id, name, model, date);
         experiment.setDataset(readDataset("Dataset ID (Enter to skip): ", null));
 
-        System.out.println("Add parameters (type 'done' as the name to stop):");
+        System.out.println("Add model settings such as learning_rate or batch_size.");
         while (true) {
-            String parameterName = readText("  Parameter name: ");
-            if (parameterName.equalsIgnoreCase("done")) {
+            System.out.print("  Parameter name (Enter or 'done' to continue to results): ");
+            String parameterName = scanner.nextLine().trim();
+            if (parameterName.isEmpty() || parameterName.equalsIgnoreCase("done")) {
                 break;
             }
             double parameterValue = readDouble("  Value: ");
             experiment.addParameter(new Parameter(parameterName, parameterValue));
+            if (!chooseAnother("Type 1 to add another parameter, or press Enter to move to results: ")) break;
         }
 
-        System.out.println("Add evaluation results (type 'done' as the metric to stop):");
+        System.out.println("Add measured results such as accuracy or precision.");
         while (true) {
-            String metric = readText("  Metric name: ");
-            if (metric.equalsIgnoreCase("done")) {
+            System.out.print("  Metric name (Enter or 'done' to save the experiment): ");
+            String metric = scanner.nextLine().trim();
+            if (metric.isEmpty() || metric.equalsIgnoreCase("done")) {
                 break;
             }
             double value = readDouble("  Value: ");
             experiment.addResult(new EvaluationResult(metric, value));
+            if (!chooseAnother("Type 1 to add another metric, or press Enter to save the experiment: ")) break;
         }
 
         tracker.addExperiment(experiment);
@@ -180,20 +187,75 @@ public class Main {
 
     private static void updateExperiment() throws IOException {
         int id = readInt("Id of the experiment to update: ");
-        Experiment experiment = tracker.findById(id);
-        if (experiment == null) {
+        Experiment current = tracker.findById(id);
+        if (current == null) {
             System.out.println("Experiment not found.");
             return;
         }
 
-        String name = readText("New name: ");
-        Model model = readModel();
-        String date = readText("New date: ");
-        Dataset dataset = readDataset("Dataset ID (Enter to keep current): ", experiment.getDataset());
-        tracker.updateExperiment(id, name, model, date);
-        tracker.assignDataset(id, dataset);
-        csv.save(tracker);
-        System.out.println("Experiment updated.");
+        while (editOneField(current)) {
+            csv.save(tracker);
+            System.out.println("Change saved for experiment #" + id + ".");
+            if (!chooseAnother("Press Enter to finish, or type 1 to edit another field: ")) return;
+        }
+    }
+
+    private static boolean chooseAnother(String prompt) {
+        while (true) {
+            System.out.print(prompt);
+            String choice = scanner.nextLine().trim();
+            if (choice.isEmpty() || choice.equalsIgnoreCase("done")) return false;
+            if (choice.equals("1")) return true;
+            System.out.println("Please choose Enter or 1.");
+        }
+    }
+
+    private static boolean editOneField(Experiment current) {
+        System.out.println("What do you want to edit? 1. Name  2. Model  3. Date  4. Parameters  5. Results  6. Dataset  0. Finish");
+        switch (readInt("Choose a field: ")) {
+            case 1 -> current.setName(readWithDefault("Experiment name", current.getName()));
+            case 2 -> current.setModel(readModel());
+            case 3 -> current.setDate(readWithDefault("Date (YYYY-MM-DD)", current.getDate()));
+            case 4 -> {
+                int index = selectEntry(current.getParameters(), "parameter");
+                if (index < 0) return false;
+                if (index == current.getParameters().size()) {
+                    current.addParameter(new Parameter(readText("Parameter name: "), readDouble("Value: ")));
+                } else {
+                    current.getParameters().get(index).setValue(readDouble("New parameter value: "));
+                }
+            }
+            case 5 -> {
+                int index = selectEntry(current.getResults(), "metric");
+                if (index < 0) return false;
+                if (index == current.getResults().size()) {
+                    current.addResult(new EvaluationResult(readText("Metric name: "), readDouble("Value: ")));
+                } else {
+                    current.getResults().get(index).setValue(readDouble("New result value: "));
+                }
+            }
+            case 6 -> tracker.assignDataset(current.getId(),
+                    readDataset("Dataset ID (Enter to keep current): ", current.getDataset()));
+            case 0 -> { return false; }
+            default -> {
+                System.out.println("Unknown field. No change made to this field.");
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static int selectEntry(java.util.List<?> entries, String label) {
+        for (int i = 0; i < entries.size(); i++) {
+            System.out.println((i + 1) + ". " + entries.get(i));
+        }
+        int addChoice = entries.size() + 1;
+        System.out.println(addChoice + ". Add a new " + label);
+        while (true) {
+            int choice = readInt("Choose an entry (0 to cancel): ");
+            if (choice >= 0 && choice <= addChoice) return choice - 1;
+            System.out.println("Choose one of the listed numbers.");
+        }
     }
 
     private static Dataset readDataset(String prompt, Dataset current) {
@@ -208,12 +270,26 @@ public class Main {
 
     private static void deleteExperiment() throws IOException {
         int id = readInt("Id of the experiment to delete: ");
-        if (tracker.removeExperiment(id)) {
-            csv.save(tracker);
-            System.out.println("Experiment deleted.");
-        } else {
+        Experiment experiment = tracker.findById(id);
+        if (experiment == null) {
             System.out.println("Experiment not found.");
+            return;
         }
+        String answer = readWithDefault("Delete experiment #" + id + " (" + experiment.getName()
+                + ")? Type yes to confirm", "no");
+        if (!answer.equalsIgnoreCase("yes")) {
+            System.out.println("Deletion cancelled.");
+            return;
+        }
+        tracker.removeExperiment(id);
+        csv.save(tracker);
+        System.out.println("Experiment deleted.");
+    }
+
+    private static String readWithDefault(String label, String defaultValue) {
+        System.out.print(label + " [Enter for " + defaultValue + "]: ");
+        String input = scanner.nextLine().trim();
+        return input.isEmpty() ? defaultValue : input;
     }
 
     private static String readText(String prompt) {
