@@ -66,6 +66,10 @@ The app opens `experiments.csv` in the working directory. To try the form with s
 
 Open the **Compare trials** tab to rank runs in a table and bar chart. Enter a dataset ID or leave it blank for all datasets. For the sample runs, try `IRIS` with `accuracy` and **Higher is better**. Runs 302, 301, 303, and 307 should appear in order, with 301 and 303 flagged as repeated configurations.
 
+Choose **Export results** to save the current ranking to a new CSV file. It includes position, ID, experiment name, dataset ID, model, parameters, metric, and score. Choose a new filename for each export.
+
+In the console, update an experiment with option **4**, then select the field to edit. Field **6** links or changes the dataset. Option **5** displays the selected experiment and asks you to type `yes` before deleting it.
+
 ## Example workflow
 
 1. Start the application.

@@ -1,3 +1,6 @@
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -18,6 +21,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser;
 
 final class TrialComparisonPane extends VBox {
     private final ExperimentTracker tracker;
@@ -53,11 +57,14 @@ final class TrialComparisonPane extends VBox {
         cutoffLabel.setLabelFor(cutoff);
         Button compare = new Button("Compare");
         compare.setOnAction(event -> refresh());
+        Button export = new Button("Export results");
+        export.disableProperty().bind(javafx.beans.binding.Bindings.isEmpty(table.getItems()));
+        export.setOnAction(event -> exportResults());
         GridPane filters = new GridPane();
         filters.setHgap(8);
         filters.setVgap(6);
         filters.addRow(0, datasetLabel, dataset, metricLabel, metric);
-        filters.addRow(1, orderLabel, order, cutoffLabel, cutoff, compare);
+        filters.addRow(1, orderLabel, order, cutoffLabel, cutoff, compare, export);
 
         table.getColumns().add(MlTrackApp.column("ID", run -> run.experiment().getId(), 75));
         table.getColumns().add(MlTrackApp.column("Experiment", run -> run.experiment().getName(), 225));
@@ -105,6 +112,23 @@ final class TrialComparisonPane extends VBox {
         } catch (IllegalArgumentException error) {
             showResults(List.of(), "");
             status.setText(error.getMessage());
+        }
+    }
+
+    private void exportResults() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Export ranked results");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("CSV files", "*.csv"));
+        chooser.setInitialFileName("ranked-results.csv");
+        File destination = chooser.showSaveDialog(getScene().getWindow());
+        if (destination == null) return;
+        try {
+            ComparisonCsv.save(destination.toPath(), scoreAxis.getLabel(), table.getItems());
+            status.setText("Exported " + table.getItems().size() + " runs to " + destination.getAbsolutePath());
+        } catch (FileAlreadyExistsException error) {
+            status.setText("Choose a new filename. The selected file already exists.");
+        } catch (IOException error) {
+            status.setText("Could not export the results: " + error.getMessage());
         }
     }
 
