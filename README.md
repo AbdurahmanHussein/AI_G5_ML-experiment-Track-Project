@@ -14,7 +14,8 @@ The team members supplied the initial MLTrack source files. Project lead (Abdura
 - Update and delete experiments
 - Display all experiments and details
 - Validate blank input and invalid numeric values
-- Preserve experiments in memory during a run
+- Save experiments to CSV and reload them at startup
+- Link experiments to a dataset by ID and reuse that dataset on other runs
 
 ## Project structure
 
@@ -26,9 +27,19 @@ The team members supplied the initial MLTrack source files. Project lead (Abdura
 - `ExperimentTracker.java` — experiment collection and operations
 - `Main.java` — console interface and application workflow
 
+## Compare trial examples
+
+The synthetic [comparison CSV](examples/comparison-runs.csv) includes runs from two datasets, an unlinked run, an unscored run, and repeated tree settings. To try it, compile the app and run it from a scratch directory containing a copy of this file named `experiments.csv`. Use the compiled project directory as the Java classpath.
+
+- Choose **6. Compare trials**, enter `IRIS` and `accuracy`, choose higher scores first, then press Enter for no cutoff. Expect IDs 302, 301, 303, and 307. The tied scores are ordered by experiment ID. Runs 301 and 303 share a configuration.
+- Enter `IRIS` and `loss`, choose lower scores first, and enter `0.22` as the maximum. Expect IDs 302 and 303.
+- Leave the dataset blank and rank by accuracy to include both datasets and the unlinked run.
+
+Metric names are case-insensitive. If a run has multiple entries for one metric, comparison uses its last value. Runs without a finite value for that metric are skipped. Repeated configurations are flagged among ranked runs with the same dataset ID, model type, model size, and parameter name-value pairs. The order of the parameters can differ.
+
 ## Requirements
 
-- Java Development Kit (JDK) 8 or newer
+- Java Development Kit (JDK) 17 or newer
 
 ## Run locally
 
@@ -41,13 +52,33 @@ java Main
 
 Enter menu options and follow the prompts to manage experiments.
 
+## Run the JavaFX interface on Windows
+
+Download and extract the [JavaFX SDK](https://openjfx.io/openjfx-docs/install-javafx) for your operating system. With JavaFX 21, use JDK 21 or newer. From the project root in PowerShell, set `$fx` to the SDK's `lib` folder:
+
+```powershell
+$fx = 'C:\path\to\javafx-sdk-21\lib'
+javac --module-path $fx --add-modules javafx.controls -d out (Get-ChildItem -File -Path .,gui -Filter *.java).FullName
+java --module-path $fx --add-modules javafx.controls -cp out MlTrackApp
+```
+
+The app opens `experiments.csv` in the working directory. To try the form with sample data, copy `examples/comparison-runs.csv` to a scratch location and pass that copy's path after `MlTrackApp` in the launch command. Use one editor at a time for each CSV. Select a saved row to inspect its parameters and results.
+
+Open the **Compare trials** tab to rank runs in a table and bar chart. Enter a dataset ID or leave it blank for all datasets. For the sample runs, try `IRIS` with `accuracy` and **Higher is better**. Runs 302, 301, 303, and 307 should appear in order, with 301 and 303 flagged as repeated configurations.
+
+Choose **Export results** to save the current ranking to a new CSV file. It includes position, ID, experiment name, dataset ID, model, parameters, metric, and score. Choose a new filename for each export.
+
+In the console, update an experiment with option **4**, then select the field to edit. Field **6** links or changes the dataset. Option **5** displays the selected experiment and asks you to type `yes` before deleting it.
+
 ## Example workflow
 
 1. Start the application.
 2. Add a new experiment and choose a model.
-3. Enter parameters and evaluation values.
+3. Enter a dataset ID or press Enter to skip. For a new ID, enter a dataset name. Runs with the same ID share that dataset. Then enter parameters and evaluation values.
 4. Search or update the experiment as needed.
 5. Display the complete experiment list or delete a record.
+
+Existing nine-column CSV files load with no dataset assigned. To link an older run, choose **Update experiment** and enter its dataset ID when prompted. The next save adds the dataset columns to the file. Builds predating dataset support cannot open the updated format.
 
 ## Object-oriented design
 
@@ -55,8 +86,6 @@ The project applies encapsulation for domain data, inheritance for shared model 
 
 ## Possible extensions
 
-- Persist experiments to CSV or JSON
 - Add test coverage
-- Sort and filter by evaluation metrics
 - Export comparison reports
 - Support additional machine-learning models

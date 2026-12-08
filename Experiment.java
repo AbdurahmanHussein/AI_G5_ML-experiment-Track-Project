@@ -5,6 +5,7 @@ public class Experiment {
     private String name;
     private Model model;
     private String date;
+    private Dataset dataset;
     private ArrayList<Parameter> parameters;
     private ArrayList<EvaluationResult> results;
 
@@ -41,6 +42,14 @@ public class Experiment {
         return date;
     }
 
+    public Dataset getDataset() {
+        return dataset;
+    }
+
+    void setDataset(Dataset dataset) {
+        this.dataset = dataset;
+    }
+
     public ArrayList<Parameter> getParameters() {
         return parameters;
     }
@@ -67,7 +76,13 @@ public class Experiment {
         sb.append("Experiment #").append(id).append(": ").append(name)
           .append("\n  Model: ").append(model.getSummary())
           .append("\n  Date: ").append(date)
-          .append("\n  Parameters:");
+          .append("\n  Dataset: ");
+        if (dataset == null) {
+            sb.append("(no dataset recorded)");
+        } else {
+            sb.append(dataset.getId()).append(" - ").append(dataset.getName());
+        }
+        sb.append("\n  Parameters:");
         if (parameters.isEmpty()) {
             sb.append("\n    (no parameters recorded)");
         }
