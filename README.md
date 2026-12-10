@@ -70,6 +70,12 @@ Choose **Export results** to save the current ranking to a new CSV file. It incl
 
 In the console, update an experiment with option **4**, then select the field to edit. Field **6** links or changes the dataset. Option **5** displays the selected experiment and asks you to type `yes` before deleting it.
 
+## Check SQLite setup on Windows
+
+With JDK 17 or newer on your PATH, run `.\check-sqlite.cmd` from the project root. The first run downloads and verifies the [Xerial SQLite JDBC driver](https://github.com/xerial/sqlite-jdbc) in the ignored build folder. It opens or creates `experiments.sqlite` and prints its location after checking it. Run the same command again to verify reopening. Pass a file path as an argument to check a different archive.
+
+This setup check creates an empty archive. The experiment screens and menus still use CSV until SQLite persistence is wired into them.
+
 ## Example workflow
 
 1. Start the application.
