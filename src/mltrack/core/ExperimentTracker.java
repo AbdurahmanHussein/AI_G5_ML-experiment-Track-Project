@@ -1,3 +1,7 @@
+package mltrack.core;
+
+import mltrack.model.*;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -21,7 +25,13 @@ public class ExperimentTracker {
         return datasets.get(id);
     }
 
-    void assignDataset(int experimentId, Dataset dataset) {
+    public void replaceWith(ExperimentTracker source) {
+        repository.replaceWith(source.repository);
+        datasets.clear();
+        datasets.putAll(source.datasets);
+    }
+
+    public void assignDataset(int experimentId, Dataset dataset) {
         Experiment experiment = repository.findById(experimentId);
         Dataset previous = experiment.getDataset();
         experiment.setDataset(sharedDataset(dataset));
@@ -148,6 +158,13 @@ public class ExperimentTracker {
         existing.setModel(model);
         existing.setDate(date);
         return repository.update(existing);
+    }
+
+    public void replaceExperiment(Experiment replacement) {
+        Experiment previous = repository.findById(replacement.getId());
+        replacement.setDataset(sharedDataset(replacement.getDataset()));
+        repository.update(replacement);
+        forgetUnusedDataset(previous.getDataset());
     }
 
     public boolean removeExperiment(int id) {

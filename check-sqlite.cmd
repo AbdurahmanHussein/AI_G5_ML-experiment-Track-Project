@@ -20,7 +20,7 @@ powershell -NoProfile -Command ^
     "}; if ((Get-DriverDigest $jar) -ne $hash) { throw ('Cached SQLite driver failed its SHA-256 check. Remove this file and try again: '+$jar) }"
 if errorlevel 1 exit /b 1
 
-javac --release 17 -d "%MLTRACK_SQLITE_BUILD%" "%~dp0SqliteArchive.java"
+javac --release 21 -sourcepath "%~dp0src" -d "%MLTRACK_SQLITE_BUILD%" "%~dp0src\mltrack\storage\SqliteArchive.java"
 if errorlevel 1 exit /b 1
-java --enable-native-access=ALL-UNNAMED -cp "%MLTRACK_SQLITE_BUILD%;%MLTRACK_SQLITE_JAR%" SqliteArchive "%MLTRACK_SQLITE_DATABASE%"
+java --enable-native-access=ALL-UNNAMED -cp "%MLTRACK_SQLITE_BUILD%;%MLTRACK_SQLITE_JAR%" mltrack.storage.SqliteArchive "%MLTRACK_SQLITE_DATABASE%"
 exit /b %errorlevel%

@@ -1,3 +1,5 @@
+package mltrack.model;
+
 public class EvaluationResult {
     private String metricName;
     private double value;

@@ -1,3 +1,5 @@
+package mltrack.model;
+
 import java.util.ArrayList;
 
 public class Experiment {
@@ -46,7 +48,7 @@ public class Experiment {
         return dataset;
     }
 
-    void setDataset(Dataset dataset) {
+    public void setDataset(Dataset dataset) {
         this.dataset = dataset;
     }
 

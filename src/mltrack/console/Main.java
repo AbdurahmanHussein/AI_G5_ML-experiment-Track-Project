@@ -1,30 +1,38 @@
+package mltrack.console;
+
+import mltrack.core.ExperimentTracker;
+import mltrack.model.*;
+import mltrack.storage.SqliteArchive;
+
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
-import java.io.IOException;
 import java.nio.file.Path;
+import java.sql.SQLException;
 import java.time.LocalDate;
 
 public class Main {
     private static final Scanner scanner = new Scanner(System.in);
     private static final ExperimentTracker tracker = new ExperimentTracker();
-    private static final Path dataFile = Path.of("experiments.csv").toAbsolutePath();
-    private static final ExperimentCsv csv = new ExperimentCsv(dataFile);
+    private static SqliteArchive archive;
 
     public static void main(String[] args) {
-        System.out.println("Data file: " + dataFile);
+        Path dataFile = Path.of(args.length == 0 ? "experiments.sqlite" : args[0]).toAbsolutePath();
+        System.out.println("SQLite archive: " + dataFile);
         try {
-            csv.load(tracker);
+            archive = new SqliteArchive(dataFile);
+            archive.load(tracker);
             runMenu();
         } catch (java.util.NoSuchElementException endOfInput) {
             System.out.println("\nTerminal input ended. Any unfinished entry was discarded.");
-        } catch (IOException error) {
+        } catch (SQLException error) {
             System.err.println("Storage error: " + error.getMessage());
             System.err.println("MLTrack closed. Check the data file before trying again.");
         }
     }
 
-    private static void runMenu() throws IOException {
+    private static void runMenu() throws SQLException {
         int choice;
         do {
             printMenu();
@@ -48,11 +56,17 @@ public class Main {
                 case 6:
                     compareTrials();
                     break;
+                case 7:
+                    importCsv();
+                    break;
+                case 8:
+                    exportArchive();
+                    break;
                 case 0:
                     System.out.println("Goodbye!");
                     break;
                 default:
-                    System.out.println("Invalid option. Choose a number from 0 to 6.");
+                    System.out.println("Invalid option. Choose a number from 0 to 8.");
             }
         } while (choice != 0);
     }
@@ -65,7 +79,29 @@ public class Main {
         System.out.println("4. Update experiment");
         System.out.println("5. Delete experiment");
         System.out.println("6. Compare trials");
+        System.out.println("7. Import CSV");
+        System.out.println("8. Export archive");
         System.out.println("0. Exit");
+    }
+
+    private static void importCsv() {
+        Path source = Path.of(readText("MLTrack CSV path: "));
+        try {
+            int count = archive.importCsv(source, tracker);
+            System.out.println("Imported " + count + " experiments.");
+        } catch (IOException | SQLException error) {
+            System.out.println("Import failed: " + error.getMessage());
+        }
+    }
+
+    private static void exportArchive() {
+        Path destination = Path.of(readText("Path for the new archive CSV: "));
+        try {
+            archive.exportCsv(destination);
+            System.out.println("Archive exported to " + destination.toAbsolutePath());
+        } catch (IOException | SQLException error) {
+            System.out.println("Export failed: " + error.getMessage());
+        }
     }
 
     private static Model readModel() {
@@ -77,15 +113,15 @@ public class Main {
 
         String modelName = readText("Model name: ");
         if (type == 1) {
-            int depth = readInt("Max depth: ");
+            int depth = readModelSize("Max depth");
             return new DecisionTree(modelName, depth);
         } else {
-            int layers = readInt("Number of layers: ");
+            int layers = readModelSize("Number of layers");
             return new NeuralNetwork(modelName, layers);
         }
     }
 
-    private static void addExperiment() throws IOException {
+    private static void addExperiment() throws SQLException {
         int id = readInt("Experiment id (number): ");
         if (tracker.findById(id) != null) {
             System.out.println("An experiment with this id already exists.");
@@ -94,7 +130,7 @@ public class Main {
 
         String name = readText("Experiment name: ");
         Model model = readModel();
-        String date = readWithDefault("Date (YYYY-MM-DD)", LocalDate.now().toString());
+        String date = readDate(LocalDate.now().toString());
 
         Experiment experiment = new Experiment(id, name, model, date);
         experiment.setDataset(readDataset("Dataset ID (Enter to skip): ", null));
@@ -124,7 +160,7 @@ public class Main {
         }
 
         tracker.addExperiment(experiment);
-        csv.save(tracker);
+        archive.insert(experiment);
         System.out.println("Experiment added.");
     }
 
@@ -185,7 +221,7 @@ public class Main {
         }
     }
 
-    private static void updateExperiment() throws IOException {
+    private static void updateExperiment() throws SQLException {
         int id = readInt("Id of the experiment to update: ");
         Experiment current = tracker.findById(id);
         if (current == null) {
@@ -194,7 +230,7 @@ public class Main {
         }
 
         while (editOneField(current)) {
-            csv.save(tracker);
+            archive.update(current);
             System.out.println("Change saved for experiment #" + id + ".");
             if (!chooseAnother("Press Enter to finish, or type 1 to edit another field: ")) return;
         }
@@ -215,7 +251,7 @@ public class Main {
         switch (readInt("Choose a field: ")) {
             case 1 -> current.setName(readWithDefault("Experiment name", current.getName()));
             case 2 -> current.setModel(readModel());
-            case 3 -> current.setDate(readWithDefault("Date (YYYY-MM-DD)", current.getDate()));
+            case 3 -> current.setDate(readDate(current.getDate()));
             case 4 -> {
                 int index = selectEntry(current.getParameters(), "parameter");
                 if (index < 0) return false;
@@ -268,7 +304,7 @@ public class Main {
         return existing;
     }
 
-    private static void deleteExperiment() throws IOException {
+    private static void deleteExperiment() throws SQLException {
         int id = readInt("Id of the experiment to delete: ");
         Experiment experiment = tracker.findById(id);
         if (experiment == null) {
@@ -281,8 +317,8 @@ public class Main {
             System.out.println("Deletion cancelled.");
             return;
         }
+        archive.delete(id);
         tracker.removeExperiment(id);
-        csv.save(tracker);
         System.out.println("Experiment deleted.");
     }
 
@@ -318,9 +354,31 @@ public class Main {
         while (true) {
             System.out.print(prompt);
             try {
-                return Double.parseDouble(scanner.nextLine().trim());
-            } catch (NumberFormatException ex) {
-                System.out.println("Please enter a valid number (e.g. 0.92).");
+                return ExperimentValidation.finiteNumber(scanner.nextLine().trim());
+            } catch (IllegalArgumentException error) {
+                System.out.println(error.getMessage());
+            }
+        }
+    }
+
+    private static int readModelSize(String label) {
+        while (true) {
+            int value = readInt(label + ": ");
+            try {
+                return ExperimentValidation.positiveSize(value, label);
+            } catch (IllegalArgumentException error) {
+                System.out.println(error.getMessage());
+            }
+        }
+    }
+
+    private static String readDate(String defaultDate) {
+        while (true) {
+            String value = readWithDefault("Date (YYYY-MM-DD)", defaultDate);
+            try {
+                return ExperimentValidation.date(value);
+            } catch (IllegalArgumentException error) {
+                System.out.println(error.getMessage());
             }
         }
     }

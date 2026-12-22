@@ -1,3 +1,7 @@
+package mltrack.core;
+
+import mltrack.model.Experiment;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
@@ -34,5 +38,10 @@ public class InMemoryExperimentRepository {
 
     public boolean delete(int id) {
         return experiments.remove(id) != null;
+    }
+
+    void replaceWith(InMemoryExperimentRepository source) {
+        experiments.clear();
+        experiments.putAll(source.experiments);
     }
 }

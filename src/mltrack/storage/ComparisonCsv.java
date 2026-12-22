@@ -1,3 +1,10 @@
+package mltrack.storage;
+
+import mltrack.core.ExperimentTracker;
+import mltrack.model.Dataset;
+import mltrack.model.Experiment;
+import mltrack.model.Parameter;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -5,10 +12,10 @@ import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.stream.Collectors;
 
-final class ComparisonCsv {
+public final class ComparisonCsv {
     private ComparisonCsv() {}
 
-    static void save(Path destination, String metric, List<ExperimentTracker.ScoredRun> ranked) throws IOException {
+    public static void save(Path destination, String metric, List<ExperimentTracker.ScoredRun> ranked) throws IOException {
         StringBuilder report = new StringBuilder("Position,Experiment ID,Experiment,Dataset ID,Model,Parameters,Metric,Score\r\n");
         for (int i = 0; i < ranked.size(); i++) {
             ExperimentTracker.ScoredRun run = ranked.get(i);

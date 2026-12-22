@@ -1,3 +1,10 @@
+package mltrack.console;
+
+import mltrack.core.ExperimentTracker;
+import mltrack.model.DecisionTree;
+import mltrack.model.Experiment;
+import mltrack.model.Model;
+
 
 public class TrackerSmokeTest {
 
