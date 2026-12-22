@@ -53,6 +53,16 @@ From the repository root in PowerShell:
 javac --release 21 -sourcepath src -d out src/mltrack/console/Main.java src/mltrack/console/RunCount.java
 java --enable-native-access=ALL-UNNAMED -cp "out;out/sqlite/sqlite-jdbc-3.55.0.0.jar" mltrack.console.Main
 ```
+**If the console stays blank on Windows**
+
+From the repository root, run `Get-Command java` to see which executable PowerShell is using. If the console stays blank after launch, press `Ctrl+C` and retry with `java.exe` from your JDK's `bin` folder. Replace the example path below with your installed JDK path.
+
+```powershell
+$jdk = 'C:\Program Files\Java\jdk-21\bin'
+& "$jdk\java.exe" --enable-native-access=ALL-UNNAMED -cp 'out;out/sqlite/sqlite-jdbc-3.55.0.0.jar' mltrack.console.Main
+```
+
+A successful launch prints the SQLite archive path and the **ML Experiment Tracker** menu. On a fresh archive, option `2` displays `No experiments available.` Use option `0` to exit.
 
 Both interfaces use `experiments.sqlite` in the working directory. Pass a SQLite file path after the application class name to use a different archive. Close one interface before editing the same archive in the other so both open with current data.
 
