@@ -1,21 +1,14 @@
-# ML Experiment Tracker
+# MLTrack
 
-A Java console application for recording, evaluating, searching, updating, and deleting machine-learning experiments. The project demonstrates object-oriented design, inheritance, polymorphism, collections, and console input validation.
-
-## Initial commit attribution
-
-The team members supplied the initial MLTrack source files. Project lead (Abdurahman) collected the files and used Copilot in VS Code to commit and push them to GitHub. The [initial commit](https://github.com/AbdurahmanHussein/AI_G5_ML-experiment-Track-Project/commit/cfc3d8a) lists Copilot as a co-author. That label records commit attribution and does not identify who wrote individual lines.
+MLTrack is a Java desktop application for recording and comparing machine learning experiments. Use the console or JavaFX interface to save model settings and evaluation scores, link runs to datasets, and revisit results in the same local SQLite archive.
 
 ## Features
 
-- Create experiments with a selected model and parameters
-- Record multiple evaluation results
-- Search experiments by name or model
-- Update and delete experiments
-- Display all experiments and details
-- Validate blank input and invalid numeric values
-- Save experiments to SQLite and reload them at startup
-- Link experiments to a dataset by ID and reuse that dataset on other runs
+- Add, view, search, edit, and delete experiment records in the console or JavaFX, with confirmation before deletion.
+- Record decision tree or neural network settings, parameters, and multiple evaluation metrics. Reuse dataset IDs when entering runs.
+- Rank trials by a selected metric, filter by dataset or score, and view the results as a table and bar chart in JavaFX.
+- Import legacy and current MLTrack CSV files, export a full archive backup, and restore it into a fresh SQLite database.
+- Export the current JavaFX ranking as a CSV report for analysis in a spreadsheet or another tool.
 
 ## Project structure
 
@@ -24,9 +17,20 @@ The team members supplied the initial MLTrack source files. Project lead (Abdura
 - `mltrack.storage` handles the SQLite archive, CSV backup and restore, and ranked CSV reports.
 - `mltrack.console` and `mltrack.gui` provide the two user interfaces.
 
-## Group 5
+## Group 5 and how we worked
 
-Abdurahman Hussein Beriso coordinated integration and repository updates. Sara Eyob led the team and supplied the dataset model. Yared Cheru wrote the duplicate-ID smoke test. Lami Ararso built the CSV run-count utility. Bethelhem Gebretnsae was assigned comparison work and Bikila Garedow was assigned interface work. Use GitHub commits, reviews, and test results to record completed individual contributions.
+All six team members worked together on the initial MLTrack code. Abdurahman collected the team's files and used Copilot in VS Code to commit and push them. GitHub lists Copilot as a co-author on the [initial commit](https://github.com/AbdurahmanHussein/AI_G5_ML-experiment-Track-Project/commit/cfc3d8a).
+
+During the early stages, teammates shared their work directly with Abdurahman, who integrated and pushed it to the team repository. Later in development, after the instructor asked everyone to commit and push from their own accounts, team members submitted work through individual commits and pull requests.
+
+| Team member | Contributions |
+| --- | --- |
+| **Abdurahman Hussein Beriso** | Collected the initial files, coordinated integration and repository updates, worked on the console and persistence, and integrated the JavaFX demo and SQLite release. [CSV persistence PR #1](https://github.com/AbdurahmanHussein/AI_G5_ML-experiment-Track-Project/pull/1), [JavaFX integration PR #6](https://github.com/AbdurahmanHussein/AI_G5_ML-experiment-Track-Project/pull/6), [SQLite release PR #11](https://github.com/AbdurahmanHussein/AI_G5_ML-experiment-Track-Project/pull/11) |
+| **Bethelhem Gebretnsae (Betty)** | Co-led the group, checked search ordering during development, and verified JavaFX ranking and CSV export. Reported the chart alignment bug and submitted the Codex-assisted fix. [Ranking checks](docs/qa/betty-ranking-export.md), [chart retest](docs/qa/betty-chart-retest.md), [chart fix PR #10](https://github.com/AbdurahmanHussein/AI_G5_ML-experiment-Track-Project/pull/10) |
+| **Bikila Garedow** | Contributed to research and writing, checked how the console displays empty parameter and result sections, and verified that an edited experiment survived a CSV backup and restore into a fresh SQLite archive. [Backup and restore check](docs/qa/bikila-sqlite-restore.md) |
+| **Lami Ararso** | Worked on editing and documentation, built the CSV run-count utility, and verified the Windows setup from a clean checkout. Added console troubleshooting and recorded four passing regression tests. [RunCount PR #2](https://github.com/AbdurahmanHussein/AI_G5_ML-experiment-Track-Project/pull/2), [Windows setup check](docs/qa/lami-clean-setup.md) |
+| **Sara Eyob** | Led the team, contributed the dataset model during development, and verified CSV validation and SQLite rollback for conflicting dataset names. Added a test fixture and documented the results. [Import rollback check](docs/qa/sara-import-rollback.md), [CSV fixture](tests/fixtures/existing-dataset-conflict.csv) |
+| **Yared Cheru** | Added the duplicate-ID smoke test and verified that saved edits are visible in both directions when JavaFX and the console open the same SQLite archive in turn. [Duplicate-ID test PR #3](https://github.com/AbdurahmanHussein/AI_G5_ML-experiment-Track-Project/pull/3), [shared archive check](docs/qa/yared-shared-archive.md) |
 
 ## Compare trial examples
 
@@ -130,6 +134,6 @@ The project applies encapsulation for domain data, inheritance for shared model 
 
 ## Possible extensions
 
-- Add test coverage
-- Export comparison reports
-- Support additional machine-learning models
+- Add standalone model and dataset registration with reusable records.
+- Expand automated tests for JavaFX workflows.
+- Support additional machine learning model types.
