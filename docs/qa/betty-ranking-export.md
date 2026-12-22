@@ -1,0 +1,5 @@
+I tested the MLTrack SQLite candidate (`b875f4f`) on Windows. I imported `examples/comparison-runs.csv` into a fresh test database and used **Compare trials** to check two rankings.
+
+- **IRIS accuracy ranking and CSV export passed.** With **Higher is better** and no cutoff, the table and CSV both showed 302 (0.94), 301 (0.91), 303 (0.91), and 307 (0.88), in that order. The tied runs appeared in experiment ID order. Run 304 had no accuracy score, run 305 belonged to `DIGITS`, and run 306 had no linked dataset. All three were excluded from the table and CSV.
+- **IRIS loss ranking and CSV export passed.** With **Lower is better** and a maximum score of `0.22`, the table, chart, and CSV showed 302 (0.15) followed by 303 (0.21).
+- **The accuracy chart needs follow-up.** In the screenshot of the filtered accuracy comparison, the chart axis still listed `#305` and `#306`. I expected the axis labels to match the four runs in the table. The accuracy CSV contained the four expected rows in the correct order.
