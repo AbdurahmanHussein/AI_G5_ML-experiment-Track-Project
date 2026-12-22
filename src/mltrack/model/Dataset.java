@@ -1,3 +1,5 @@
+package mltrack.model;
+
 public final class Dataset {
     private final String id;
     private final String name;

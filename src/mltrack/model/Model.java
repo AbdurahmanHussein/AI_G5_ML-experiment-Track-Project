@@ -1,3 +1,5 @@
+package mltrack.model;
+
 // Parent class: every kind of model has a name and can describe itself.
 public abstract class Model {
     protected String name;

@@ -1,3 +1,5 @@
+package mltrack.model;
+
 public class NeuralNetwork extends Model {
     private int layers;
 

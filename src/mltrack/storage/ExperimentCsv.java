@@ -1,3 +1,8 @@
+package mltrack.storage;
+
+import mltrack.core.ExperimentTracker;
+import mltrack.model.*;
+
 import java.io.*;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
@@ -7,20 +12,38 @@ import java.util.*;
 import java.util.function.BiConsumer;
 
 /** One CSV row per experiment. The console accepts single-line text fields. */
-final class ExperimentCsv {
+public final class ExperimentCsv {
     private static final String LEGACY_HEADER =
         "Experiment ID,Experiment name,Model type,Model name,Max depth,Layers,Date,Parameters,Results";
     private static final String HEADER = LEGACY_HEADER + ",Dataset ID,Dataset name";
     private final Path file;
 
-    ExperimentCsv(Path file) {
+    public ExperimentCsv(Path file) {
         this.file = file.toAbsolutePath();
     }
 
-    void load(ExperimentTracker tracker) throws IOException {
+    record RunRow(int number, Experiment experiment) {}
+
+    public void load(ExperimentTracker tracker) throws IOException {
         if (Files.notExists(file)) return;
+        ExperimentTracker snapshot = new ExperimentTracker();
+        snapshot.replaceWith(tracker);
+        for (RunRow row : readRows()) {
+            try {
+                if (!snapshot.addExperiment(row.experiment())) throw new IllegalArgumentException("Duplicate ID");
+            } catch (IllegalArgumentException error) {
+                throw new IOException("Invalid CSV row " + row.number() + ": " + error.getMessage(), error);
+            }
+        }
+        tracker.replaceWith(snapshot);
+    }
+
+    List<RunRow> readRows() throws IOException {
+        List<RunRow> runs = new ArrayList<>();
+        ExperimentTracker validated = new ExperimentTracker();
         try (BufferedReader input = Files.newBufferedReader(file)) {
             String header = input.readLine();
+            if (header != null && header.startsWith("\uFEFF")) header = header.substring(1);
             if (!HEADER.equals(header) && !LEGACY_HEADER.equals(header)) {
                 throw new IOException("Unexpected CSV header");
             }
@@ -31,26 +54,32 @@ final class ExperimentCsv {
                 row++;
                 try {
                     Experiment experiment = decode(splitRow(line), hasDatasetColumns);
-                    if (!tracker.addExperiment(experiment)) throw new IllegalArgumentException("Duplicate ID");
+                    if (!validated.addExperiment(experiment)) {
+                        throw new IllegalArgumentException("Duplicate experiment ID " + experiment.getId());
+                    }
+                    runs.add(new RunRow(row, experiment));
                 } catch (IllegalArgumentException error) {
                     throw new IOException("Invalid CSV row " + row + ": " + error.getMessage(), error);
                 }
             }
         }
+        return runs;
     }
 
-    void save(ExperimentTracker tracker) throws IOException {
+    void saveNew(ExperimentTracker tracker) throws IOException {
         Path temp = Files.createTempFile(file.getParent(), "mltrack-", ".tmp");
         try {
             try (BufferedWriter out = Files.newBufferedWriter(temp)) {
                 out.write(HEADER);
                 out.newLine();
-                for (Experiment experiment : tracker.getAll()) {
+                List<Experiment> runs = tracker.getAll();
+                runs.sort(Comparator.comparingInt(Experiment::getId));
+                for (Experiment experiment : runs) {
                     out.write(encode(experiment));
                     out.newLine();
                 }
             }
-            Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            Files.move(temp, file);
         } finally {
             Files.deleteIfExists(temp);
         }
@@ -89,11 +118,13 @@ final class ExperimentCsv {
             throw new IllegalArgumentException("Expected " + expectedFields + " fields");
         }
         Model model = switch (f.get(2)) {
-            case "Decision Tree" -> new DecisionTree(f.get(3), Integer.parseInt(f.get(4)));
-            case "Neural Network" -> new NeuralNetwork(f.get(3), Integer.parseInt(f.get(5)));
+            case "Decision Tree" -> new DecisionTree(f.get(3),
+                    ExperimentValidation.positiveSize(Integer.parseInt(f.get(4)), "Max depth"));
+            case "Neural Network" -> new NeuralNetwork(f.get(3),
+                    ExperimentValidation.positiveSize(Integer.parseInt(f.get(5)), "Number of layers"));
             default -> throw new IllegalArgumentException("Unknown model type");
         };
-        Experiment e = new Experiment(Integer.parseInt(f.get(0)), f.get(1), model, f.get(6));
+        Experiment e = new Experiment(Integer.parseInt(f.get(0)), f.get(1), model, ExperimentValidation.date(f.get(6)));
         if (hasDatasetColumns && (!f.get(9).isEmpty() || !f.get(10).isEmpty())) {
             e.setDataset(new Dataset(f.get(9), f.get(10)));
         }
@@ -113,7 +144,7 @@ final class ExperimentCsv {
             int separator = entry.indexOf('=');
             if (separator < 1) throw new IllegalArgumentException("Expected name=value");
             String name = URLDecoder.decode(entry.substring(0, separator), StandardCharsets.UTF_8);
-            accept.accept(name, Double.parseDouble(entry.substring(separator + 1)));
+            accept.accept(name, ExperimentValidation.finiteNumber(entry.substring(separator + 1)));
         }
     }
 

@@ -3,3 +3,7 @@ out/
 .idea/
 .DS_Store
 /experiments.csv
+*.sqlite
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal

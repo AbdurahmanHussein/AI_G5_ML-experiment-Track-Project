@@ -14,22 +14,23 @@ The team members supplied the initial MLTrack source files. Project lead (Abdura
 - Update and delete experiments
 - Display all experiments and details
 - Validate blank input and invalid numeric values
-- Save experiments to CSV and reload them at startup
+- Save experiments to SQLite and reload them at startup
 - Link experiments to a dataset by ID and reuse that dataset on other runs
 
 ## Project structure
 
-- `Model.java` — base model abstraction
-- `DecisionTree.java` / `NeuralNetwork.java` — model implementations
-- `Parameter.java` — experiment parameter data
-- `EvaluationResult.java` — model evaluation metrics
-- `Experiment.java` — model and parameters for one experiment
-- `ExperimentTracker.java` — experiment collection and operations
-- `Main.java` — console interface and application workflow
+- `mltrack.model` contains experiments, datasets, model types, parameters, scores, and shared input validation.
+- `mltrack.core` manages runs and implements searches and ranking.
+- `mltrack.storage` handles the SQLite archive, CSV backup and restore, and ranked CSV reports.
+- `mltrack.console` and `mltrack.gui` provide the two user interfaces.
+
+## Group 5
+
+Abdurahman Hussein Beriso coordinated integration and repository updates. Sara Eyob led the team and supplied the dataset model. Yared Cheru wrote the duplicate-ID smoke test. Lami Ararso built the CSV run-count utility. Bethelhem Gebretnsae was assigned comparison work and Bikila Garedow was assigned interface work. Use GitHub commits, reviews, and test results to record completed individual contributions.
 
 ## Compare trial examples
 
-The synthetic [comparison CSV](examples/comparison-runs.csv) includes runs from two datasets, an unlinked run, an unscored run, and repeated tree settings. To try it, compile the app and run it from a scratch directory containing a copy of this file named `experiments.csv`. Use the compiled project directory as the Java classpath.
+The synthetic [comparison CSV](examples/comparison-runs.csv) illustrates two datasets, an unlinked run, an unscored run, and repeated tree settings. Import it into a fresh SQLite archive to try these comparisons:
 
 - Choose **6. Compare trials**, enter `IRIS` and `accuracy`, choose higher scores first, then press Enter for no cutoff. Expect IDs 302, 301, 303, and 307. The tied scores are ordered by experiment ID. Runs 301 and 303 share a configuration.
 - Enter `IRIS` and `loss`, choose lower scores first, and enter `0.22` as the maximum. Expect IDs 302 and 303.
@@ -39,18 +40,21 @@ Metric names are case-insensitive. If a run has multiple entries for one metric,
 
 ## Requirements
 
-- Java Development Kit (JDK) 17 or newer
+- JDK 21 as the team baseline. The build targets Java 21.
+- JavaFX 21 for the graphical interface. The console runs with the JDK and SQLite driver's JAR.
+- The [Xerial SQLite JDBC driver](https://github.com/xerial/sqlite-jdbc) provides the connection to SQLite. The setup command downloads and verifies version 3.55.0.0.
 
 ## Run locally
 
-From the repository root:
+From the repository root in PowerShell:
 
-```bash
-javac *.java
-java Main
+```powershell
+.\check-sqlite.cmd
+javac --release 21 -sourcepath src -d out src/mltrack/console/Main.java src/mltrack/console/RunCount.java
+java --enable-native-access=ALL-UNNAMED -cp "out;out/sqlite/sqlite-jdbc-3.55.0.0.jar" mltrack.console.Main
 ```
 
-Enter menu options and follow the prompts to manage experiments.
+Both interfaces use `experiments.sqlite` in the working directory. Pass a SQLite file path after the application class name to use a different archive. Close one interface before editing the same archive in the other so both open with current data.
 
 ## Run the JavaFX interface on Windows
 
@@ -58,17 +62,47 @@ Download and extract the [JavaFX SDK](https://openjfx.io/openjfx-docs/install-ja
 
 ```powershell
 $fx = 'C:\path\to\javafx-sdk-21\lib'
-javac --module-path $fx --add-modules javafx.controls -d out (Get-ChildItem -File -Path .,gui -Filter *.java).FullName
-java --module-path $fx --add-modules javafx.controls -cp out MlTrackApp
+.\check-sqlite.cmd
+javac --release 21 --module-path $fx --add-modules javafx.controls -sourcepath src -d out src/mltrack/gui/MlTrackApp.java
+java --enable-native-access=ALL-UNNAMED,javafx.graphics --module-path $fx --add-modules javafx.controls -cp "out;out/sqlite/sqlite-jdbc-3.55.0.0.jar" mltrack.gui.MlTrackApp
 ```
 
-The app opens `experiments.csv` in the working directory. To try the form with sample data, copy `examples/comparison-runs.csv` to a scratch location and pass that copy's path after `MlTrackApp` in the launch command. Use one editor at a time for each CSV. Select a saved row to inspect its parameters and results.
+Select a saved row to inspect its parameters and results.
+
+- Type part of an experiment or model name into **Search** to filter the saved-runs table. Clear it to see every run.
+- Select a row and click **Edit**. The form opens with the saved fields and keeps the experiment ID fixed. Click **Save changes** to persist the edit or **Cancel edit** to discard it.
+- Select a row and click **Delete**. The confirmation shows the experiment ID and name. Choose **Delete** only when that is the run you want removed.
+
+## Import and back up an archive
+
+- Choose **Import CSV** in the Experiments tab or option **7** in the console. Select an existing MLTrack archive CSV. Both the original nine-column format and the format with dataset columns are supported. A malformed row, duplicate experiment ID, or conflicting name for a dataset ID rejects the entire import. The source file is kept as it is.
+- Choose **Export archive** or console option **8** and give the backup a new filename. The backup contains all runs and their settings, metrics, and dataset links. To restore it, launch MLTrack with a new SQLite file path and import the backup.
+- **Export results** on the comparison tab still produces the ranked report. Use **Export archive** for a restorable copy.
 
 Open the **Compare trials** tab to rank runs in a table and bar chart. Enter a dataset ID or leave it blank for all datasets. For the sample runs, try `IRIS` with `accuracy` and **Higher is better**. Runs 302, 301, 303, and 307 should appear in order, with 301 and 303 flagged as repeated configurations.
 
 Choose **Export results** to save the current ranking to a new CSV file. It includes position, ID, experiment name, dataset ID, model, parameters, metric, and score. Choose a new filename for each export.
 
 In the console, update an experiment with option **4**, then select the field to edit. Field **6** links or changes the dataset. Option **5** displays the selected experiment and asks you to type `yes` before deleting it.
+
+## Check SQLite setup on Windows
+
+With JDK 21 on your PATH, run `.\check-sqlite.cmd` from the project root. It opens or creates `experiments.sqlite` and prints its location after checking it. Run it again to verify reopening. Pass a file path as an argument to check a different archive.
+
+The setup command initializes the schema for a new archive and checks an existing archive before reporting that it is ready.
+
+## Run the regression tests
+
+From PowerShell at the repository root, use the [JUnit Console Launcher](https://docs.junit.org/5.13.4/user-guide/#running-tests-console-launcher). The tests use separate temporary databases.
+
+```powershell
+.\check-sqlite.cmd out/sqlite/check.sqlite
+$junit = 'out/junit-platform-console-standalone-1.13.4.jar'
+Invoke-WebRequest 'https://repo.maven.apache.org/maven2/org/junit/platform/junit-platform-console-standalone/1.13.4/junit-platform-console-standalone-1.13.4.jar' -OutFile $junit
+$cp = "$junit;out/sqlite/sqlite-jdbc-3.55.0.0.jar"
+javac --release 21 -cp $cp -sourcepath src -d out/test tests/mltrack/storage/SqliteArchiveTest.java
+java --enable-native-access=ALL-UNNAMED -cp "out/test;$cp" org.junit.platform.console.ConsoleLauncher execute --select-class mltrack.storage.SqliteArchiveTest --fail-if-no-tests
+```
 
 ## Example workflow
 
@@ -78,7 +112,7 @@ In the console, update an experiment with option **4**, then select the field to
 4. Search or update the experiment as needed.
 5. Display the complete experiment list or delete a record.
 
-Existing nine-column CSV files load with no dataset assigned. To link an older run, choose **Update experiment** and enter its dataset ID when prompted. The next save adds the dataset columns to the file. Builds predating dataset support cannot open the updated format.
+Existing CSV files can be imported into an empty SQLite archive or added to an archive with distinct experiment IDs.
 
 ## Object-oriented design
 
