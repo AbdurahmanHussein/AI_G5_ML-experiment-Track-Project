@@ -164,10 +164,8 @@ final class TrialComparisonPane extends VBox {
 
         scoreAxis.setLabel(metricName);
         chart.getData().clear();
-        // A vertical category axis runs bottom to top. Set its order on every comparison.
-        List<String> categories = ranked.reversed().stream()
-                .map(run -> "#" + run.experiment().getId()).toList();
-        runAxis.setCategories(FXCollections.observableArrayList(categories));
+             // Let the axis lay out labels from the new series in ranking order.
+     runAxis.invalidateRange(List.of());
         chart.setVisible(!ranked.isEmpty());
         chart.setMinHeight(Math.max(220, 26.0 * ranked.size() + 65));
         if (ranked.isEmpty()) return;
