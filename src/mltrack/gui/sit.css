@@ -1,0 +1,275 @@
+.mltrack {
+    -sit-dark: #02272f;
+    -sit-orange: #fe5823;
+    -sit-aqua: #8ac4c7;
+    -sit-mint: #cfdfdc;
+    -sit-border: #dce6e4;
+    -sit-paper: #f4f8f7;
+    -fx-base: white;
+    -fx-background: -sit-paper;
+    -fx-accent: -sit-mint;
+    -fx-focus-color: #397c85;
+    -fx-faint-focus-color: #397c8528;
+    -fx-font-family: "Poppins";
+    -fx-font-size: 12px;
+    -fx-background-color: -sit-paper;
+}
+
+.app-header {
+    -fx-padding: 15 22;
+    -fx-background-color: -sit-dark;
+}
+
+.brand-title {
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+    -fx-text-fill: white;
+}
+
+.brand-subtitle, .archive-name {
+    -fx-text-fill: -sit-mint;
+}
+
+.archive-name {
+    -fx-background-color: #16424b;
+    -fx-background-radius: 7;
+    -fx-padding: 7 12;
+}
+
+.app-mark {
+    -fx-padding: 9;
+    -fx-background-color: -sit-aqua;
+    -fx-background-radius: 9;
+}
+
+.mark-bar {
+    -fx-background-color: -sit-dark;
+    -fx-background-radius: 2;
+}
+
+.mltrack .tab-header-area {
+    -fx-padding: 5 22 0;
+}
+
+.mltrack .tab-header-background {
+    -fx-background-color: white;
+    -fx-border-color: transparent transparent -sit-border transparent;
+}
+
+.mltrack .tab {
+    -fx-background-color: white;
+    -fx-padding: 5 13;
+}
+
+.mltrack .tab:selected {
+    -fx-background-color: #e8f2f0;
+    -fx-border-color: transparent transparent -sit-orange transparent;
+    -fx-border-width: 0 0 3 0;
+}
+
+.mltrack .tab:selected .tab-label {
+    -fx-text-fill: -sit-dark;
+    -fx-font-weight: bold;
+}
+
+.screen {
+    -fx-padding: 16 22 12;
+}
+
+.page-title, .panel-title {
+    -fx-text-fill: -sit-dark;
+    -fx-font-weight: bold;
+}
+
+.page-title {
+    -fx-font-size: 28px;
+}
+
+.panel-title {
+    -fx-font-size: 16px;
+}
+
+.panel {
+    -fx-padding: 13 14;
+    -fx-background-color: white;
+    -fx-background-radius: 11;
+    -fx-border-color: -sit-border;
+    -fx-border-radius: 11;
+}
+
+.entry-form {
+    -fx-padding: 13 14 16;
+}
+
+.mltrack .button {
+    -fx-background-color: white;
+    -fx-border-color: -sit-border;
+    -fx-background-radius: 7;
+    -fx-border-radius: 7;
+    -fx-padding: 7 12;
+    -fx-text-fill: -sit-dark;
+    -fx-font-weight: bold;
+}
+
+.mltrack .button:hover {
+    -fx-background-color: #eaf2f0;
+}
+
+.mltrack .button:focused {
+    -fx-border-color: -fx-focus-color;
+}
+
+.mltrack .primary-button {
+    -fx-background-color: -sit-orange;
+    -fx-border-color: transparent;
+}
+
+.mltrack .primary-button:hover {
+    -fx-background-color: #ff784e;
+}
+
+.mltrack .danger-button {
+    -fx-text-fill: #963826;
+}
+
+.mltrack .text-field, .mltrack .text-area, .mltrack .combo-box-base {
+    -fx-background-radius: 7;
+    -fx-border-radius: 7;
+    -fx-border-color: -sit-border;
+    -fx-background-color: white;
+}
+
+.mltrack .text-input {
+    -fx-prompt-text-fill: #526c71;
+    -fx-highlight-fill: -sit-mint;
+    -fx-highlight-text-fill: -sit-dark;
+}
+
+.mltrack .text-field:focused, .mltrack .text-area:focused, .mltrack .combo-box-base:focused {
+    -fx-border-color: -fx-focus-color;
+}
+
+.mltrack .text-area .content, .mltrack .date-picker .arrow-button {
+    -fx-background-color: white;
+    -fx-background-radius: 6;
+}
+
+.field-title, .status-text {
+    -fx-text-fill: #48636a;
+}
+
+.field-title {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.repeat-note {
+    -fx-text-fill: -sit-dark;
+    -fx-background-color: #eae4d2;
+    -fx-background-radius: 5;
+    -fx-padding: 3 8;
+}
+
+.metric-tile {
+    -fx-text-fill: -sit-dark;
+    -fx-font-weight: bold;
+    -fx-padding: 6 10;
+    -fx-background-radius: 7;
+}
+
+.accuracy-tile {
+    -fx-background-color: #e7f2ef;
+}
+
+.loss-tile {
+    -fx-background-color: #f5f1e6;
+}
+
+.entry-scroll, .entry-scroll > .viewport, .chart-scroll, .chart-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.mltrack .split-pane {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.mltrack .split-pane-divider {
+    -fx-background-color: transparent;
+    -fx-padding: 0 5;
+}
+
+.mltrack .table-view {
+    -fx-background-color: white;
+    -fx-border-color: -sit-border;
+    -fx-border-radius: 6;
+    -fx-background-insets: 0;
+    -fx-table-cell-border-color: transparent;
+    -fx-selection-bar: -sit-mint;
+    -fx-selection-bar-non-focused: -sit-mint;
+    -fx-selection-bar-text: -sit-dark;
+}
+
+.mltrack .table-view .column-header, .mltrack .table-view .column-header-background,
+.mltrack .table-view .filler {
+    -fx-background-color: #eaf2f0;
+    -fx-size: 32px;
+}
+
+.mltrack .column-header .label {
+    -fx-text-fill: -sit-dark;
+    -fx-alignment: center-left;
+    -fx-padding: 0 5;
+}
+
+.mltrack .table-cell {
+    -fx-padding: 5;
+}
+
+.mltrack .table-row-cell {
+    -fx-cell-size: 29px;
+    -fx-background-color: white;
+    -fx-border-color: transparent transparent #eef3f2 transparent;
+}
+
+.mltrack .table-row-cell:filled:odd {
+    -fx-background-color: #fafcfc;
+}
+
+.mltrack .table-row-cell:filled:selected {
+    -fx-background-color: -sit-mint;
+    -fx-border-color: transparent transparent #eef3f2 #397c85;
+}
+
+.mltrack .table-view:focused {
+    -fx-border-color: -fx-focus-color;
+}
+
+.mltrack .chart {
+    -fx-padding: 0;
+}
+
+.mltrack .chart-plot-background {
+    -fx-background-color: white;
+}
+
+.mltrack .chart-vertical-grid-lines, .mltrack .chart-horizontal-grid-lines {
+    -fx-stroke: #e6eeec;
+}
+
+.mltrack .chart-bar {
+    -fx-bar-fill: #6cacb2;
+    -fx-background-radius: 4;
+}
+
+.mltrack .chart-bar.best-score {
+    -fx-bar-fill: -sit-orange;
+}
+
+.bar-value {
+    -fx-text-fill: -sit-dark;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}

@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import javafx.collections.FXCollections;
-import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.geometry.Orientation;
 import javafx.scene.chart.BarChart;
 import javafx.scene.chart.CategoryAxis;
@@ -24,7 +24,9 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
-import javafx.scene.layout.GridPane;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
@@ -45,32 +47,32 @@ final class TrialComparisonPane extends VBox {
     private final BarChart<Number, String> chart = new BarChart<>(scoreAxis, runAxis);
 
     TrialComparisonPane(ExperimentTracker tracker) {
-        super(8);
+        super(12);
         this.tracker = tracker;
-        setPadding(new Insets(12));
+        getStyleClass().add("screen");
 
         dataset.setPromptText("All datasets");
         cutoff.setPromptText("No cutoff");
         order.getSelectionModel().selectFirst();
         order.valueProperty().addListener((observable, previous, selected) ->
                 cutoffLabel.setText(higherIsBetter() ? "Minimum score" : "Maximum score"));
-        Label datasetLabel = new Label("Dataset ID");
-        datasetLabel.setLabelFor(dataset);
-        Label metricLabel = new Label("Metric");
-        metricLabel.setLabelFor(metric);
-        Label orderLabel = new Label("Order");
-        orderLabel.setLabelFor(order);
-        cutoffLabel.setLabelFor(cutoff);
         Button compare = new Button("Compare");
+        compare.getStyleClass().add("primary-button");
         compare.setOnAction(event -> refresh());
         Button export = new Button("Export results");
         export.disableProperty().bind(javafx.beans.binding.Bindings.isEmpty(table.getItems()));
         export.setOnAction(event -> exportResults());
-        GridPane filters = new GridPane();
-        filters.setHgap(8);
-        filters.setVgap(6);
-        filters.addRow(0, datasetLabel, dataset, metricLabel, metric);
-        filters.addRow(1, orderLabel, order, cutoffLabel, cutoff, compare, export);
+        HBox filters = new HBox(10,
+                MlTrackApp.field(new Label("Dataset ID"), dataset),
+                MlTrackApp.field(new Label("Metric"), metric),
+                MlTrackApp.field(new Label("Order"), order),
+                MlTrackApp.field(cutoffLabel, cutoff),
+                compare);
+        filters.getStyleClass().add("panel");
+        filters.setAlignment(Pos.BOTTOM_LEFT);
+        for (var field : filters.getChildren().subList(0, 4)) {
+            HBox.setHgrow(field, Priority.ALWAYS);
+        }
 
         table.getColumns().add(MlTrackApp.column("ID", run -> run.experiment().getId(), 75));
         table.getColumns().add(MlTrackApp.column("Experiment", run -> run.experiment().getName(), 225));
@@ -81,6 +83,7 @@ final class TrialComparisonPane extends VBox {
         table.getColumns().add(MlTrackApp.column("Score", ExperimentTracker.ScoredRun::score, 120));
         table.getColumns().forEach(column -> column.setSortable(false));
         table.setPlaceholder(new Label("No ranked runs"));
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         chart.setAnimated(false);
         chart.setLegendVisible(false);
@@ -90,13 +93,26 @@ final class TrialComparisonPane extends VBox {
         ScrollPane chartScroll = new ScrollPane(chart);
         chartScroll.setFitToWidth(true);
         chartScroll.setFitToHeight(true);
-        SplitPane results = new SplitPane(table, chartScroll);
-        results.setOrientation(Orientation.VERTICAL);
-        results.setDividerPositions(0.4);
+        chartScroll.getStyleClass().add("chart-scroll");
+        VBox rankedPanel = new VBox(10, MlTrackApp.heading("Ranked runs", "panel-title"), table);
+        rankedPanel.getStyleClass().add("panel");
+        rankedPanel.setMinWidth(320);
+        VBox.setVgrow(table, Priority.ALWAYS);
+        VBox chartPanel = new VBox(10, MlTrackApp.heading("Scores by experiment", "panel-title"), chartScroll);
+        chartPanel.getStyleClass().add("panel");
+        chartPanel.setMinWidth(330);
+        VBox.setVgrow(chartScroll, Priority.ALWAYS);
+        SplitPane results = new SplitPane(rankedPanel, chartPanel);
+        results.setOrientation(Orientation.HORIZONTAL);
+        results.setDividerPositions(0.43);
         VBox.setVgrow(results, Priority.ALWAYS);
         status.setWrapText(true);
+        status.getStyleClass().add("status-text");
         repeats.setWrapText(true);
-        getChildren().addAll(filters, status, repeats, results);
+        repeats.getStyleClass().add("repeat-note");
+        VBox summary = new VBox(5, status, repeats);
+        getChildren().addAll(MlTrackApp.toolbar(MlTrackApp.heading("Compare trials", "page-title"), export),
+                filters, summary, results);
     }
 
     void refresh() {
@@ -164,15 +180,28 @@ final class TrialComparisonPane extends VBox {
 
         scoreAxis.setLabel(metricName);
         chart.getData().clear();
-             // Let the axis lay out labels from the new series in ranking order.
-     runAxis.invalidateRange(List.of());
+        // Let the axis lay out labels from the new series in ranking order.
+        runAxis.invalidateRange(List.of());
         chart.setVisible(!ranked.isEmpty());
         chart.setMinHeight(Math.max(220, 26.0 * ranked.size() + 65));
         if (ranked.isEmpty()) return;
         XYChart.Series<Number, String> series = new XYChart.Series<>();
         for (ExperimentTracker.ScoredRun run : ranked.reversed()) {
-            series.getData().add(new XYChart.Data<>(run.score(), "#" + run.experiment().getId()));
+            String score = Double.toString(run.score());
+            XYChart.Data<Number, String> item = new XYChart.Data<>(run.score(), "#" + run.experiment().getId());
+            StackPane bar = new StackPane();
+            Label value = new Label(score);
+            value.getStyleClass().add("bar-value");
+            value.setMouseTransparent(true);
+            value.visibleProperty().bind(bar.widthProperty().greaterThan(value.widthProperty().add(12)));
+            bar.getChildren().add(value);
+            String description = run.experiment().getName() + " · " + metricName + " " + score;
+            bar.setAccessibleText(description);
+            Tooltip.install(bar, new Tooltip(description));
+            item.setNode(bar);
+            series.getData().add(item);
         }
         chart.getData().add(series);
+        series.getData().getLast().getNode().getStyleClass().add("best-score");
     }
 }
