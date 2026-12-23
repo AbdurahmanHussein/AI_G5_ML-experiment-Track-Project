@@ -19,6 +19,7 @@ import javafx.application.Application;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.geometry.Orientation;
@@ -38,6 +39,7 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -49,6 +51,8 @@ import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 
 public final class MlTrackApp extends Application {
+    private static final PseudoClass DARK_MODE = PseudoClass.getPseudoClass("dark-mode");
+
     private final ExperimentTracker tracker = new ExperimentTracker();
     private final ObservableList<Experiment> runs = FXCollections.observableArrayList();
     private final TextField search = new TextField();
@@ -170,10 +174,16 @@ public final class MlTrackApp extends Application {
         VBox product = new VBox(0, heading("MLTrack", "brand-title"), heading("Experiment archive", "brand-subtitle"));
         HBox productIdentity = new HBox(10, mark, product);
         productIdentity.setAlignment(Pos.CENTER_LEFT);
-        HBox header = toolbar(productIdentity, fileLabel);
+        ToggleButton themeToggle = new ToggleButton("Dark mode");
+        themeToggle.getStyleClass().add("theme-toggle");
+        HBox headerActions = new HBox(10, fileLabel, themeToggle);
+        headerActions.setAlignment(Pos.CENTER_RIGHT);
+        HBox header = toolbar(productIdentity, headerActions);
         header.getStyleClass().add("app-header");
         VBox root = new VBox(header, tabs);
         root.getStyleClass().add("mltrack");
+        themeToggle.selectedProperty().addListener((observable, previous, dark) ->
+                root.pseudoClassStateChanged(DARK_MODE, dark));
         VBox.setVgrow(tabs, Priority.ALWAYS);
         Scene scene = new Scene(root, 1280, 800);
         for (String name : new String[]{"Poppins-Regular.ttf", "Poppins-Bold.ttf"}) {
@@ -253,10 +263,14 @@ public final class MlTrackApp extends Application {
         confirm.initOwner(stage);
         confirm.setTitle("Delete experiment");
         confirm.setHeaderText(null);
-        Button confirmButton = (Button) confirm.getDialogPane().lookupButton(ButtonType.OK);
+        var dialog = confirm.getDialogPane();
+        dialog.getStyleClass().add("mltrack");
+        dialog.getStylesheets().addAll(stage.getScene().getStylesheets());
+        dialog.pseudoClassStateChanged(DARK_MODE, stage.getScene().getRoot().getPseudoClassStates().contains(DARK_MODE));
+        Button confirmButton = (Button) dialog.lookupButton(ButtonType.OK);
         confirmButton.setText("Delete");
         confirmButton.setDefaultButton(false);
-        ((Button) confirm.getDialogPane().lookupButton(ButtonType.CANCEL)).setDefaultButton(true);
+        ((Button) dialog.lookupButton(ButtonType.CANCEL)).setDefaultButton(true);
         if (confirm.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
         try {
             archive.delete(selected.getId());

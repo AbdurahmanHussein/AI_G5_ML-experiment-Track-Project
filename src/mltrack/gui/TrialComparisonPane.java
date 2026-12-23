@@ -7,7 +7,10 @@ import mltrack.storage.ComparisonCsv;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import javafx.collections.FXCollections;
@@ -19,9 +22,12 @@ import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
+import javafx.scene.control.TableCell;
+import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
@@ -30,10 +36,15 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
 import javafx.stage.FileChooser;
 
 final class TrialComparisonPane extends VBox {
+    private static final Color LIGHT_RANK = Color.web("#FFDFD1");
+    private static final Color DEEP_RANK = Color.web("#F24F1B");
+
     private final ExperimentTracker tracker;
+    private final Map<Integer, String> repeatLabels = new HashMap<>();
     private final TextField dataset = new TextField();
     private final TextField metric = new TextField("accuracy");
     private final TextField cutoff = new TextField();
@@ -76,7 +87,29 @@ final class TrialComparisonPane extends VBox {
             HBox.setHgrow(field, Priority.ALWAYS);
         }
 
-        table.getColumns().add(MlTrackApp.column("ID", run -> run.experiment().getId(), 75));
+        TableColumn<ExperimentTracker.ScoredRun, Integer> idColumn = MlTrackApp.column(
+                "ID", run -> run.experiment().getId(), 117);
+        idColumn.setMinWidth(104);
+        idColumn.setCellFactory(column -> new TableCell<>() {
+            private final Label badge = MlTrackApp.heading("", "repeat-badge");
+
+            {
+                setContentDisplay(ContentDisplay.RIGHT);
+                setGraphicTextGap(7);
+            }
+
+            @Override
+            protected void updateItem(Integer id, boolean empty) {
+                super.updateItem(id, empty);
+                String text = empty || id == null ? null : id.toString();
+                String repeat = empty ? null : repeatLabels.get(id);
+                setText(text);
+                badge.setText(repeat);
+                setGraphic(repeat == null ? null : badge);
+                setAccessibleText(repeat == null ? text : text + ", " + repeat);
+            }
+        });
+        table.getColumns().add(idColumn);
         table.getColumns().add(MlTrackApp.column("Experiment", run -> run.experiment().getName(), 225));
         table.getColumns().add(MlTrackApp.column("Dataset", run -> {
             Dataset linked = run.experiment().getDataset();
@@ -173,9 +206,16 @@ final class TrialComparisonPane extends VBox {
     }
 
     private void showResults(List<ExperimentTracker.ScoredRun> ranked, String metricName) {
+        List<List<Integer>> repeated = tracker.repeatedConfigurations(ranked);
+        repeatLabels.clear();
+        for (int group = 0; group < repeated.size(); group++) {
+            String label = repeatLabel(group);
+            for (int id : repeated.get(group)) {
+                repeatLabels.put(id, label);
+            }
+        }
         table.getItems().setAll(ranked);
-        String groups = tracker.repeatedConfigurations(ranked).stream()
-                .map(List::toString).collect(Collectors.joining(", "));
+        String groups = repeated.stream().map(List::toString).collect(Collectors.joining(", "));
         repeats.setText(groups.isEmpty() ? "" : "Repeated configurations: " + groups);
         repeats.setManaged(!groups.isEmpty());
         repeats.setVisible(!groups.isEmpty());
@@ -187,23 +227,50 @@ final class TrialComparisonPane extends VBox {
         chart.setVisible(!ranked.isEmpty());
         chart.setMinHeight(Math.max(220, 26.0 * ranked.size() + 65));
         if (ranked.isEmpty()) return;
+
+        List<Double> scores = ranked.stream().map(ExperimentTracker.ScoredRun::score).distinct().toList();
+        Map<Double, String> rankFills = new HashMap<>();
+        for (int rank = 0; rank < scores.size(); rank++) {
+            double shade = scores.size() == 1 ? 1.0 : 1.0 - rank / (scores.size() - 1.0);
+            Color color = LIGHT_RANK.interpolate(DEEP_RANK, shade);
+            rankFills.put(scores.get(rank), String.format(Locale.ROOT, "#%02x%02x%02x",
+                    Math.round(color.getRed() * 255), Math.round(color.getGreen() * 255),
+                    Math.round(color.getBlue() * 255)));
+        }
+
         XYChart.Series<Number, String> series = new XYChart.Series<>();
         for (ExperimentTracker.ScoredRun run : ranked.reversed()) {
+            int id = run.experiment().getId();
             String score = Double.toString(run.score());
-            XYChart.Data<Number, String> item = new XYChart.Data<>(run.score(), "#" + run.experiment().getId());
+            XYChart.Data<Number, String> item = new XYChart.Data<>(run.score(), "#" + id);
             StackPane bar = new StackPane();
+            bar.setStyle("-fx-bar-fill: " + rankFills.get(run.score()));
             Label value = new Label(score);
             value.getStyleClass().add("bar-value");
             value.setMouseTransparent(true);
             value.visibleProperty().bind(bar.widthProperty().greaterThan(value.widthProperty().add(12)));
             bar.getChildren().add(value);
             String description = run.experiment().getName() + " · " + metricName + " " + score;
+            String repeat = repeatLabels.get(id);
+            if (repeat != null) description += " · " + repeat;
             bar.setAccessibleText(description);
             Tooltip.install(bar, new Tooltip(description));
             item.setNode(bar);
             series.getData().add(item);
         }
         chart.getData().add(series);
-        series.getData().getLast().getNode().getStyleClass().add("best-score");
+        for (int index = 0; index < ranked.size(); index++) {
+            if (repeatLabels.containsKey(ranked.get(ranked.size() - 1 - index).experiment().getId())) {
+                series.getData().get(index).getNode().getStyleClass().add("repeat-bar");
+            }
+        }
+    }
+
+    private static String repeatLabel(int index) {
+        StringBuilder letters = new StringBuilder();
+        for (int value = index + 1; value > 0; value = (value - 1) / 26) {
+            letters.append((char) ('A' + (value - 1) % 26));
+        }
+        return "Repeat " + letters.reverse();
     }
 }
