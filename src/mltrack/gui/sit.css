@@ -5,14 +5,54 @@
     -sit-mint: #cfdfdc;
     -sit-border: #dce6e4;
     -sit-paper: #f4f8f7;
-    -fx-base: white;
+    -sit-surface: white;
+    -sit-input: white;
+    -sit-ink: -sit-dark;
+    -sit-muted: #48636a;
+    -sit-prompt: #526c71;
+    -sit-hover: #eaf2f0;
+    -sit-tab-selected: #e8f2f0;
+    -sit-zebra: #fafcfc;
+    -sit-row-divider: #eef3f2;
+    -sit-grid: #e6eeec;
+    -sit-selection: -sit-mint;
+    -sit-note: #eae4d2;
+    -sit-accuracy: #e7f2ef;
+    -sit-loss: #f5f1e6;
+    -sit-danger: #963826;
+    -fx-base: -sit-surface;
+    -fx-text-background-color: -sit-ink;
+    -fx-text-inner-color: -sit-ink;
     -fx-background: -sit-paper;
-    -fx-accent: -sit-mint;
+    -fx-accent: -sit-selection;
     -fx-focus-color: #397c85;
     -fx-faint-focus-color: #397c8528;
     -fx-font-family: "Poppins";
     -fx-font-size: 12px;
     -fx-background-color: -sit-paper;
+}
+
+.mltrack:dark-mode {
+    -sit-paper: #0b1c21;
+    -sit-surface: #112b32;
+    -sit-input: #0e242a;
+    -sit-border: #36545a;
+    -sit-ink: #e7f2f1;
+    -sit-muted: #b1c9cb;
+    -sit-prompt: #a0bdc0;
+    -sit-hover: #23424a;
+    -sit-tab-selected: #24414a;
+    -sit-zebra: #152f36;
+    -sit-row-divider: #24424a;
+    -sit-grid: #29464e;
+    -sit-selection: #28525a;
+    -sit-note: #334639;
+    -sit-accuracy: #21454b;
+    -sit-loss: #463d37;
+    -sit-danger: #ffab95;
+    -fx-focus-color: -sit-aqua;
+    -fx-faint-focus-color: #8ac4c740;
+    -fx-mark-color: -sit-muted;
 }
 
 .app-header {
@@ -36,6 +76,28 @@
     -fx-padding: 7 12;
 }
 
+.mltrack .theme-toggle {
+    -fx-background-color: #16424b;
+    -fx-text-fill: -sit-mint;
+    -fx-background-radius: 7;
+    -fx-border-radius: 7;
+    -fx-border-color: transparent;
+    -fx-padding: 7 12;
+}
+
+.mltrack .theme-toggle:hover {
+    -fx-border-color: -sit-aqua;
+}
+
+.mltrack .theme-toggle:selected {
+    -fx-background-color: -sit-aqua;
+    -fx-text-fill: -sit-dark;
+}
+
+.mltrack .theme-toggle:focused {
+    -fx-border-color: -fx-focus-color;
+}
+
 .app-mark {
     -fx-padding: 0 4;
 }
@@ -54,23 +116,23 @@
 }
 
 .mltrack .tab-header-background {
-    -fx-background-color: white;
+    -fx-background-color: -sit-surface;
     -fx-border-color: transparent transparent -sit-border transparent;
 }
 
 .mltrack .tab {
-    -fx-background-color: white;
+    -fx-background-color: -sit-surface;
     -fx-padding: 5 13;
 }
 
 .mltrack .tab:selected {
-    -fx-background-color: #e8f2f0;
+    -fx-background-color: -sit-tab-selected;
     -fx-border-color: transparent transparent -sit-orange transparent;
     -fx-border-width: 0 0 3 0;
 }
 
 .mltrack .tab:selected .tab-label {
-    -fx-text-fill: -sit-dark;
+    -fx-text-fill: -sit-ink;
     -fx-font-weight: bold;
 }
 
@@ -79,7 +141,7 @@
 }
 
 .page-title, .panel-title {
-    -fx-text-fill: -sit-dark;
+    -fx-text-fill: -sit-ink;
     -fx-font-weight: bold;
 }
 
@@ -93,7 +155,7 @@
 
 .panel {
     -fx-padding: 13 14;
-    -fx-background-color: white;
+    -fx-background-color: -sit-surface;
     -fx-background-radius: 11;
     -fx-border-color: -sit-border;
     -fx-border-radius: 11;
@@ -104,17 +166,17 @@
 }
 
 .mltrack .button {
-    -fx-background-color: white;
+    -fx-background-color: -sit-surface;
     -fx-border-color: -sit-border;
     -fx-background-radius: 7;
     -fx-border-radius: 7;
     -fx-padding: 7 12;
-    -fx-text-fill: -sit-dark;
+    -fx-text-fill: -sit-ink;
     -fx-font-weight: bold;
 }
 
 .mltrack .button:hover {
-    -fx-background-color: #eaf2f0;
+    -fx-background-color: -sit-hover;
 }
 
 .mltrack .button:focused {
@@ -124,6 +186,7 @@
 .mltrack .primary-button {
     -fx-background-color: -sit-orange;
     -fx-border-color: transparent;
+    -fx-text-fill: -sit-dark;
 }
 
 .mltrack .primary-button:hover {
@@ -131,20 +194,20 @@
 }
 
 .mltrack .danger-button {
-    -fx-text-fill: #963826;
+    -fx-text-fill: -sit-danger;
 }
 
 .mltrack .text-field, .mltrack .text-area, .mltrack .combo-box-base {
     -fx-background-radius: 7;
     -fx-border-radius: 7;
     -fx-border-color: -sit-border;
-    -fx-background-color: white;
+    -fx-background-color: -sit-input;
 }
 
 .mltrack .text-input {
-    -fx-prompt-text-fill: #526c71;
-    -fx-highlight-fill: -sit-mint;
-    -fx-highlight-text-fill: -sit-dark;
+    -fx-prompt-text-fill: -sit-prompt;
+    -fx-highlight-fill: -sit-selection;
+    -fx-highlight-text-fill: -sit-ink;
 }
 
 .mltrack .text-field:focused, .mltrack .text-area:focused, .mltrack .combo-box-base:focused {
@@ -152,12 +215,12 @@
 }
 
 .mltrack .text-area .content, .mltrack .date-picker .arrow-button {
-    -fx-background-color: white;
+    -fx-background-color: -sit-input;
     -fx-background-radius: 6;
 }
 
 .field-title, .status-text {
-    -fx-text-fill: #48636a;
+    -fx-text-fill: -sit-muted;
 }
 
 .field-title {
@@ -166,25 +229,25 @@
 }
 
 .repeat-note {
-    -fx-text-fill: -sit-dark;
-    -fx-background-color: #eae4d2;
+    -fx-text-fill: -sit-ink;
+    -fx-background-color: -sit-note;
     -fx-background-radius: 5;
     -fx-padding: 3 8;
 }
 
 .metric-tile {
-    -fx-text-fill: -sit-dark;
+    -fx-text-fill: -sit-ink;
     -fx-font-weight: bold;
     -fx-padding: 6 10;
     -fx-background-radius: 7;
 }
 
 .accuracy-tile {
-    -fx-background-color: #e7f2ef;
+    -fx-background-color: -sit-accuracy;
 }
 
 .loss-tile {
-    -fx-background-color: #f5f1e6;
+    -fx-background-color: -sit-loss;
 }
 
 .entry-scroll, .entry-scroll > .viewport, .chart-scroll, .chart-scroll > .viewport {
@@ -204,24 +267,24 @@
 }
 
 .mltrack .table-view {
-    -fx-background-color: white;
+    -fx-background-color: -sit-surface;
     -fx-border-color: -sit-border;
     -fx-border-radius: 6;
     -fx-background-insets: 0;
     -fx-table-cell-border-color: transparent;
-    -fx-selection-bar: -sit-mint;
-    -fx-selection-bar-non-focused: -sit-mint;
-    -fx-selection-bar-text: -sit-dark;
+    -fx-selection-bar: -sit-selection;
+    -fx-selection-bar-non-focused: -sit-selection;
+    -fx-selection-bar-text: -sit-ink;
 }
 
 .mltrack .table-view .column-header, .mltrack .table-view .column-header-background,
 .mltrack .table-view .filler {
-    -fx-background-color: #eaf2f0;
+    -fx-background-color: -sit-hover;
     -fx-size: 32px;
 }
 
 .mltrack .column-header .label {
-    -fx-text-fill: -sit-dark;
+    -fx-text-fill: -sit-ink;
     -fx-alignment: center-left;
     -fx-padding: 0 5;
 }
@@ -232,17 +295,17 @@
 
 .mltrack .table-row-cell {
     -fx-cell-size: 29px;
-    -fx-background-color: white;
-    -fx-border-color: transparent transparent #eef3f2 transparent;
+    -fx-background-color: -sit-surface;
+    -fx-border-color: transparent transparent -sit-row-divider transparent;
 }
 
 .mltrack .table-row-cell:filled:odd {
-    -fx-background-color: #fafcfc;
+    -fx-background-color: -sit-zebra;
 }
 
 .mltrack .table-row-cell:filled:selected {
-    -fx-background-color: -sit-mint;
-    -fx-border-color: transparent transparent #eef3f2 #397c85;
+    -fx-background-color: -sit-selection;
+    -fx-border-color: transparent transparent -sit-row-divider #397c85;
 }
 
 .mltrack .table-view:focused {
@@ -253,21 +316,36 @@
     -fx-padding: 0;
 }
 
+.mltrack .axis {
+    -fx-tick-label-fill: -sit-muted;
+}
+
 .mltrack .chart-plot-background {
-    -fx-background-color: white;
+    -fx-background-color: -sit-surface;
 }
 
 .mltrack .chart-vertical-grid-lines, .mltrack .chart-horizontal-grid-lines {
-    -fx-stroke: #e6eeec;
+    -fx-stroke: -sit-grid;
 }
 
 .mltrack .chart-bar {
-    -fx-bar-fill: #6cacb2;
+    -fx-bar-fill: #f24f1b;
     -fx-background-radius: 4;
 }
 
-.mltrack .chart-bar.best-score {
-    -fx-bar-fill: -sit-orange;
+.mltrack .chart-bar.repeat-bar {
+    -fx-border-color: #2f656d;
+    -fx-border-width: 2px;
+    -fx-border-radius: 4px;
+}
+
+.repeat-badge {
+    -fx-background-color: -sit-accuracy;
+    -fx-background-radius: 4;
+    -fx-text-fill: -sit-ink;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-padding: 2 5;
 }
 
 .bar-value {
