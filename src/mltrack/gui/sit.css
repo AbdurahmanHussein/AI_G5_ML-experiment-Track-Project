@@ -37,14 +37,16 @@
 }
 
 .app-mark {
-    -fx-padding: 9;
-    -fx-background-color: -sit-aqua;
-    -fx-background-radius: 9;
+    -fx-padding: 0 4;
 }
 
 .mark-bar {
-    -fx-background-color: -sit-dark;
-    -fx-background-radius: 2;
+    -fx-background-color: -sit-aqua;
+    -fx-background-radius: 3;
+}
+
+.top-mark-bar {
+    -fx-background-color: -sit-orange;
 }
 
 .mltrack .tab-header-area {

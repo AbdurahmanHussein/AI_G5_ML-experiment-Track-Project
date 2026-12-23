@@ -151,16 +151,17 @@ public final class MlTrackApp extends Application {
         });
         TabPane tabs = new TabPane(experimentTab, comparisonTab);
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-        HBox mark = new HBox(3);
-        mark.setAlignment(Pos.BOTTOM_CENTER);
+        VBox mark = new VBox(3);
+        mark.setAlignment(Pos.CENTER_LEFT);
         mark.getStyleClass().add("app-mark");
-        for (int height : new int[]{9, 15, 21}) {
+        for (int width : new int[]{30, 21, 14}) {
             Region bar = new Region();
-            bar.setPrefSize(4, height);
-            bar.setMaxHeight(height);
+            bar.setPrefSize(width, 5);
+            bar.setMaxSize(width, 5);
             bar.getStyleClass().add("mark-bar");
             mark.getChildren().add(bar);
         }
+        mark.getChildren().getFirst().getStyleClass().add("top-mark-bar");
         Label fileLabel = heading(dataFile.getFileName() == null ? dataFile.toString()
                 : dataFile.getFileName().toString(), "archive-name");
         fileLabel.setMaxWidth(310);
