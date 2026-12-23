@@ -84,7 +84,9 @@ public final class MlTrackApp extends Application {
         }
 
         TableView<Experiment> table = new TableView<>(runs);
-        table.getColumns().add(column("ID", Experiment::getId, 65));
+        TableColumn<Experiment, Integer> idColumn = column("ID", Experiment::getId, 90);
+        idColumn.setMinWidth(90);
+        table.getColumns().add(idColumn);
         table.getColumns().add(column("Experiment", Experiment::getName, 165));
         table.getColumns().add(column("Model", e -> e.getModel().getSummary(), 210));
         table.getColumns().add(column("Dataset", e -> e.getDataset() == null ? "" : e.getDataset().getId(), 95));

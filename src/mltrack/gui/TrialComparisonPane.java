@@ -26,6 +26,7 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -57,6 +58,7 @@ final class TrialComparisonPane extends VBox {
         order.valueProperty().addListener((observable, previous, selected) ->
                 cutoffLabel.setText(higherIsBetter() ? "Minimum score" : "Maximum score"));
         Button compare = new Button("Compare");
+        compare.setMinWidth(Region.USE_PREF_SIZE);
         compare.getStyleClass().add("primary-button");
         compare.setOnAction(event -> refresh());
         Button export = new Button("Export results");
