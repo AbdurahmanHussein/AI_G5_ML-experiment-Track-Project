@@ -78,6 +78,7 @@ Download and extract the [JavaFX SDK](https://openjfx.io/openjfx-docs/install-ja
 $fx = 'C:\path\to\javafx-sdk-21\lib'
 .\check-sqlite.cmd
 javac --release 21 --module-path $fx --add-modules javafx.controls -sourcepath src -d out src/mltrack/gui/MlTrackApp.java
+Copy-Item src/mltrack/gui/sit.css,src/mltrack/gui/Poppins-*.ttf,src/mltrack/gui/Poppins-OFL.txt out/mltrack/gui/
 java --enable-native-access=ALL-UNNAMED,javafx.graphics --module-path $fx --add-modules javafx.controls -cp "out;out/sqlite/sqlite-jdbc-3.55.0.0.jar" mltrack.gui.MlTrackApp
 ```
 

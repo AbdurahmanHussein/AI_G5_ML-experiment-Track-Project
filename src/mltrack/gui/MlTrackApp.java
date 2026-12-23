@@ -19,7 +19,8 @@ import javafx.application.Application;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
-import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.geometry.Orientation;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
@@ -31,15 +32,19 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tab;
+import javafx.scene.control.Tooltip;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.Font;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 
@@ -59,6 +64,7 @@ public final class MlTrackApp extends Application {
         Path dataFile = Path.of(file).toAbsolutePath();
         Label status = new Label();
         status.setWrapText(true);
+        status.getStyleClass().add("status-text");
         ExperimentForm form = new ExperimentForm(status);
         Button importButton = new Button("Import CSV");
         importButton.setOnAction(event -> importCsv(stage, status));
@@ -78,17 +84,21 @@ public final class MlTrackApp extends Application {
         }
 
         TableView<Experiment> table = new TableView<>(runs);
-        table.getColumns().add(column("ID", Experiment::getId, 65));
+        TableColumn<Experiment, Integer> idColumn = column("ID", Experiment::getId, 90);
+        idColumn.setMinWidth(90);
+        table.getColumns().add(idColumn);
         table.getColumns().add(column("Experiment", Experiment::getName, 165));
         table.getColumns().add(column("Model", e -> e.getModel().getSummary(), 210));
         table.getColumns().add(column("Dataset", e -> e.getDataset() == null ? "" : e.getDataset().getId(), 95));
         table.getColumns().add(column("Date", Experiment::getDate, 110));
         table.setPlaceholder(new Label("No saved runs"));
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         search.setPromptText("Search by experiment or model name");
         search.setAccessibleText("Search saved runs");
         search.textProperty().addListener((observable, previous, keyword) -> refreshRuns());
         Button edit = new Button("Edit");
         Button delete = new Button("Delete");
+        delete.getStyleClass().add("danger-button");
         var noSelection = table.getSelectionModel().selectedItemProperty().isNull();
         edit.disableProperty().bind(noSelection.or(form.cancel.visibleProperty()));
         delete.disableProperty().bind(noSelection.or(form.cancel.visibleProperty()));
@@ -96,25 +106,43 @@ public final class MlTrackApp extends Application {
         delete.setOnAction(event -> deleteRun(stage, table.getSelectionModel().getSelectedItem(), status));
         TextArea details = new TextArea();
         details.setEditable(false);
-        details.setPrefRowCount(8);
+        details.setPrefRowCount(3);
+        details.setWrapText(true);
+        details.setAccessibleText("Selected run details");
         details.setPromptText("Select a run to view its settings and scores");
-        table.getSelectionModel().selectedItemProperty().addListener((observable, previous, selected) ->
-                details.setText(selected == null ? "" : selected.toString()));
+        Label selectedTitle = heading("Run details", "panel-title");
+        Label accuracy = new Label();
+        Label loss = new Label();
+        HBox metrics = new HBox(8, accuracy, loss);
+        showMetric(accuracy, null, "Accuracy", "accuracy-tile");
+        showMetric(loss, null, "Loss", "loss-tile");
+        table.getSelectionModel().selectedItemProperty().addListener((observable, previous, selected) -> {
+            selectedTitle.setText(selected == null ? "Run details" : selected.getName());
+            details.setText(selected == null ? "" : selected.toString());
+            showMetric(accuracy, selected, "Accuracy", "accuracy-tile");
+            showMetric(loss, selected, "Loss", "loss-tile");
+        });
 
         HBox runActions = new HBox(8, search, edit, delete);
         HBox.setHgrow(search, Priority.ALWAYS);
-        VBox savedRuns = new VBox(8, new Label("Saved runs"), runActions, table, details);
-        savedRuns.setPadding(new Insets(12));
+        VBox savedRuns = new VBox(10, heading("Saved runs", "panel-title"), runActions, table);
+        savedRuns.getStyleClass().add("panel");
         VBox.setVgrow(table, Priority.ALWAYS);
+        VBox runDetails = new VBox(7, toolbar(selectedTitle, metrics), details);
+        runDetails.getStyleClass().add("panel");
+        VBox workspace = new VBox(10, savedRuns, runDetails);
+        workspace.setMinWidth(420);
+        VBox.setVgrow(savedRuns, Priority.ALWAYS);
         ScrollPane entry = new ScrollPane(form);
         entry.setFitToWidth(true);
-        SplitPane split = new SplitPane(entry, savedRuns);
+        entry.setMinWidth(300);
+        entry.getStyleClass().add("entry-scroll");
+        SplitPane split = new SplitPane(entry, workspace);
         split.setOrientation(Orientation.HORIZONTAL);
-        split.setDividerPositions(0.36);
-        Label fileLabel = new Label(dataFile.toString());
-        fileLabel.setWrapText(true);
-        VBox experiments = new VBox(8, new HBox(8, importButton, backupButton), split, status);
-        experiments.setPadding(new Insets(8, 0, 0, 0));
+        split.setDividerPositions(0.30);
+        HBox actions = new HBox(8, importButton, backupButton);
+        VBox experiments = new VBox(12, toolbar(heading("Experiments", "page-title"), actions), split, status);
+        experiments.getStyleClass().add("screen");
         VBox.setVgrow(split, Priority.ALWAYS);
         Tab experimentTab = new Tab("Experiments", experiments);
         Tab comparisonTab = new Tab("Compare trials", comparison);
@@ -123,12 +151,68 @@ public final class MlTrackApp extends Application {
         });
         TabPane tabs = new TabPane(experimentTab, comparisonTab);
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-        VBox root = new VBox(8, fileLabel, tabs);
-        root.setPadding(new Insets(12));
+        HBox mark = new HBox(3);
+        mark.setAlignment(Pos.BOTTOM_CENTER);
+        mark.getStyleClass().add("app-mark");
+        for (int height : new int[]{9, 15, 21}) {
+            Region bar = new Region();
+            bar.setPrefSize(4, height);
+            bar.setMaxHeight(height);
+            bar.getStyleClass().add("mark-bar");
+            mark.getChildren().add(bar);
+        }
+        Label fileLabel = heading(dataFile.getFileName() == null ? dataFile.toString()
+                : dataFile.getFileName().toString(), "archive-name");
+        fileLabel.setMaxWidth(310);
+        fileLabel.setTooltip(new Tooltip(dataFile.toString()));
+        fileLabel.setAccessibleText("SQLite archive: " + dataFile);
+        VBox product = new VBox(0, heading("MLTrack", "brand-title"), heading("Experiment archive", "brand-subtitle"));
+        HBox productIdentity = new HBox(10, mark, product);
+        productIdentity.setAlignment(Pos.CENTER_LEFT);
+        HBox header = toolbar(productIdentity, fileLabel);
+        header.getStyleClass().add("app-header");
+        VBox root = new VBox(header, tabs);
+        root.getStyleClass().add("mltrack");
         VBox.setVgrow(tabs, Priority.ALWAYS);
+        Scene scene = new Scene(root, 1280, 800);
+        for (String name : new String[]{"Poppins-Regular.ttf", "Poppins-Bold.ttf"}) {
+            var font = MlTrackApp.class.getResource(name);
+            if (font != null) Font.loadFont(font.toExternalForm(), 13);
+        }
+        var theme = MlTrackApp.class.getResource("sit.css");
+        if (theme != null) scene.getStylesheets().add(theme.toExternalForm());
         stage.setTitle("MLTrack");
-        stage.setScene(new Scene(root, 1080, 620));
+        stage.setMinWidth(850);
+        stage.setMinHeight(560);
+        stage.setScene(scene);
         stage.show();
+    }
+
+    static Label heading(String text, String style) {
+        Label label = new Label(text);
+        label.getStyleClass().add(style);
+        return label;
+    }
+
+    static HBox toolbar(Node title, Node actions) {
+        Region gap = new Region();
+        HBox.setHgrow(gap, Priority.ALWAYS);
+        HBox bar = new HBox(12, title, gap, actions);
+        bar.setAlignment(Pos.CENTER_LEFT);
+        return bar;
+    }
+
+    private static void showMetric(Label tile, Experiment run, String metric, String style) {
+        tile.getStyleClass().setAll("label", "metric-tile", style);
+        String value = null;
+        if (run != null) {
+            for (EvaluationResult result : run.getResults()) {
+                if (metric.equalsIgnoreCase(result.getMetricName())) value = Double.toString(result.getValue());
+            }
+        }
+        tile.setText(value == null ? "" : metric + "  " + value);
+        tile.setVisible(value != null);
+        tile.setManaged(value != null);
     }
 
     private void importCsv(Stage stage, Label status) {
@@ -206,29 +290,38 @@ public final class MlTrackApp extends Application {
 
         ExperimentForm(Label status) {
             this.status = status;
-            setPadding(new Insets(12));
+            getStyleClass().addAll("panel", "entry-form");
+            title.getStyleClass().add("panel-title");
+            save.getStyleClass().add("primary-button");
+            ColumnConstraints left = new ColumnConstraints();
+            left.setPercentWidth(46);
+            ColumnConstraints right = new ColumnConstraints();
+            right.setPercentWidth(54);
+            getColumnConstraints().addAll(left, right);
             setHgap(8);
             setVgap(8);
             type.getSelectionModel().selectFirst();
-            sizeLabel.setLabelFor(size);
             type.valueProperty().addListener((observable, previous, selected) ->
                     sizeLabel.setText("Decision Tree".equals(selected) ? "Max depth" : "Layers"));
             date.setEditable(false);
             datasetId.setPromptText("Optional");
             datasetName.setPromptText("For a new dataset ID");
             add(title, 0, 0, 2, 1);
-            addField(this, 1, "Experiment ID", id);
-            addField(this, 2, "Name", name);
-            addField(this, 3, "Model type", type);
-            addField(this, 4, "Model name", modelName);
-            addRow(5, sizeLabel, size);
-            addField(this, 6, "Date", date);
-            addField(this, 7, "Dataset ID", datasetId);
-            addField(this, 8, "Dataset name", datasetName);
-            add(new Label("Optional settings and scores, one name=value per line"), 0, 9, 2, 1);
-            addField(this, 10, "Parameters", parameters);
-            addField(this, 11, "Results", results);
-            add(new HBox(8, save, cancel), 1, 12);
+            add(field(new Label("Experiment ID"), id), 0, 1);
+            add(field(new Label("Experiment name"), name), 1, 1);
+            add(field(new Label("Model type"), type), 0, 2);
+            add(field(new Label("Model name"), modelName), 1, 2);
+            add(field(sizeLabel, size), 0, 3);
+            add(field(new Label("Date"), date), 1, 3);
+            add(field(new Label("Dataset ID"), datasetId), 0, 4);
+            add(field(new Label("Dataset name"), datasetName), 1, 4);
+            Label help = heading("Use one name=value per line.", "status-text");
+            add(help, 0, 5, 2, 1);
+            add(field(new Label("Parameters"), parameters), 0, 6, 2, 1);
+            add(field(new Label("Results"), results), 0, 7, 2, 1);
+            save.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(save, Priority.ALWAYS);
+            add(new HBox(8, save, cancel), 0, 8, 2, 1);
             cancel.setVisible(false);
             cancel.managedProperty().bind(cancel.visibleProperty());
             cancel.setOnAction(event -> {
@@ -377,17 +470,19 @@ public final class MlTrackApp extends Application {
         return column;
     }
 
-    private static void addField(GridPane form, int row, String title, javafx.scene.control.Control control) {
-        Label label = new Label(title);
+    static VBox field(Label label, javafx.scene.control.Control control) {
         label.setLabelFor(control);
-        form.addRow(row, label, control);
-        GridPane.setHgrow(control, Priority.ALWAYS);
+        label.getStyleClass().add("field-title");
+        control.setMinWidth(0);
+        control.setMaxWidth(Double.MAX_VALUE);
+        return new VBox(4, label, control);
     }
 
     private static TextArea entries(String example) {
         TextArea area = new TextArea();
         area.setPromptText(example);
         area.setPrefColumnCount(15);
+        area.setWrapText(true);
         area.setPrefRowCount(2);
         return area;
     }
