@@ -15,10 +15,10 @@
     -sit-zebra: #fafcfc;
     -sit-row-divider: #eef3f2;
     -sit-grid: #e6eeec;
+    -sit-line: #32767d;
     -sit-selection: -sit-mint;
     -sit-note: #eae4d2;
     -sit-accuracy: #e7f2ef;
-    -sit-loss: #f5f1e6;
     -sit-danger: #963826;
     -fx-base: -sit-surface;
     -fx-text-background-color: -sit-ink;
@@ -45,10 +45,10 @@
     -sit-zebra: #152f36;
     -sit-row-divider: #24424a;
     -sit-grid: #29464e;
+    -sit-line: -sit-aqua;
     -sit-selection: #28525a;
     -sit-note: #334639;
     -sit-accuracy: #21454b;
-    -sit-loss: #463d37;
     -sit-danger: #ffab95;
     -fx-focus-color: -sit-aqua;
     -fx-faint-focus-color: #8ac4c740;
@@ -66,17 +66,15 @@
     -fx-text-fill: white;
 }
 
-.brand-subtitle, .archive-name {
+.brand-ethiopic {
+    -fx-font-family: "Nyala";
+}
+
+.brand-subtitle {
     -fx-text-fill: -sit-mint;
 }
 
-.archive-name {
-    -fx-background-color: #16424b;
-    -fx-background-radius: 7;
-    -fx-padding: 7 12;
-}
-
-.mltrack .theme-toggle {
+.mltrack .theme-toggle, .mltrack .button.page-zoom-button {
     -fx-background-color: #16424b;
     -fx-text-fill: -sit-mint;
     -fx-background-radius: 7;
@@ -85,7 +83,7 @@
     -fx-padding: 7 12;
 }
 
-.mltrack .theme-toggle:hover {
+.mltrack .theme-toggle:hover, .mltrack .button.page-zoom-button:hover {
     -fx-border-color: -sit-aqua;
 }
 
@@ -94,8 +92,27 @@
     -fx-text-fill: -sit-dark;
 }
 
-.mltrack .theme-toggle:focused {
+.mltrack .theme-toggle:focused, .mltrack .button.page-zoom-button:focused {
     -fx-border-color: -fx-focus-color;
+}
+
+.mltrack .button.help-button {
+    -fx-padding: 0;
+    -fx-min-width: 32px;
+    -fx-min-height: 32px;
+    -fx-pref-width: 32px;
+    -fx-pref-height: 32px;
+    -fx-background-color: #16424b;
+    -fx-border-color: -sit-aqua;
+    -fx-background-radius: 50%;
+    -fx-border-radius: 50%;
+    -fx-text-fill: -sit-mint;
+    -fx-font-size: 15px;
+}
+
+.mltrack .button.help-button:hover, .mltrack .button.help-button:focused {
+    -fx-background-color: -sit-aqua;
+    -fx-text-fill: -sit-dark;
 }
 
 .app-mark {
@@ -138,6 +155,7 @@
 
 .screen {
     -fx-padding: 16 22 12;
+    -fx-background-color: -sit-paper;
 }
 
 .page-title, .panel-title {
@@ -223,6 +241,10 @@
     -fx-text-fill: -sit-muted;
 }
 
+.mltrack .check-box {
+    -fx-text-fill: -sit-ink;
+}
+
 .field-title {
     -fx-font-size: 11px;
     -fx-font-weight: bold;
@@ -235,35 +257,18 @@
     -fx-padding: 3 8;
 }
 
-.metric-tile {
-    -fx-text-fill: -sit-ink;
-    -fx-font-weight: bold;
-    -fx-padding: 6 10;
+.detail-section {
+    -fx-padding: 10 12;
+    -fx-background-color: -sit-zebra;
     -fx-background-radius: 7;
+    -fx-border-color: -sit-row-divider;
+    -fx-border-radius: 7;
 }
 
-.accuracy-tile {
-    -fx-background-color: -sit-accuracy;
-}
-
-.loss-tile {
-    -fx-background-color: -sit-loss;
-}
-
-.entry-scroll, .entry-scroll > .viewport, .chart-scroll, .chart-scroll > .viewport {
+.page-scroll, .page-scroll > .viewport, .chart-viewport, .chart-viewport > .viewport {
     -fx-background-color: transparent;
     -fx-background-insets: 0;
     -fx-padding: 0;
-}
-
-.mltrack .split-pane {
-    -fx-background-color: transparent;
-    -fx-padding: 0;
-}
-
-.mltrack .split-pane-divider {
-    -fx-background-color: transparent;
-    -fx-padding: 0 5;
 }
 
 .mltrack .table-view {
@@ -326,6 +331,18 @@
 
 .mltrack .chart-vertical-grid-lines, .mltrack .chart-horizontal-grid-lines {
     -fx-stroke: -sit-grid;
+}
+
+.mltrack .score-line .chart-series-line {
+    -fx-stroke: -sit-line;
+    -fx-stroke-width: 2.5px;
+}
+
+.mltrack .score-line .chart-line-symbol {
+    -fx-background-color: -sit-line, -sit-surface;
+    -fx-background-insets: 0, 2;
+    -fx-background-radius: 50%;
+    -fx-padding: 5px;
 }
 
 .mltrack .chart-bar {

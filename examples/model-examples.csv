@@ -1,0 +1,3 @@
+Experiment ID,Experiment name,Model type,Model name,Max depth,Layers,Date,Parameters,Results,Dataset ID,Dataset name
+401,Iris decision tree example,Decision Tree,Example Tree,4,,2026-11-24,seed=42,accuracy=0.92;loss=0.19,IRIS,Iris
+402,Iris neural network example,Neural Network,Example Network,,2,2026-11-24,learning_rate=0.01;batch_size=32,accuracy=0.95;loss=0.14,IRIS,Iris
