@@ -4,11 +4,13 @@ import mltrack.core.ExperimentTracker;
 import mltrack.model.*;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.util.Comparator;
 
 public final class SqliteArchive {
     private static final int SCHEMA_VERSION = 1;
@@ -17,6 +19,14 @@ public final class SqliteArchive {
             VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING
             """;
     private final Path path;
+
+    public static Path defaultPath() throws IOException {
+        String localAppData = System.getenv("LOCALAPPDATA");
+        Path directory = localAppData == null || localAppData.isBlank()
+                ? Path.of(System.getProperty("user.home"), ".mltrack")
+                : Path.of(localAppData, "MLTrack");
+        return Files.createDirectories(directory).resolve("experiments.sqlite");
+    }
 
     public SqliteArchive(Path path) throws SQLException {
         this.path = path.toAbsolutePath().normalize();
@@ -181,6 +191,37 @@ public final class SqliteArchive {
         });
         tracker.replaceWith(snapshot);
         return rows.size();
+    }
+
+    public int importArchive(Path source, ExperimentTracker tracker) throws IOException, SQLException {
+        if (!Files.isRegularFile(source)) throw new IOException("Select an existing SQLite archive.");
+        if (Files.isSameFile(path, source)) throw new IOException("This archive is already open.");
+
+        ExperimentTracker imported = new ExperimentTracker();
+        String url = "jdbc:sqlite:" + source.toAbsolutePath().normalize().toUri() + "?mode=ro";
+        try (Connection connection = DriverManager.getConnection(url)) {
+            connection.setAutoCommit(false);
+            try (var statement = connection.createStatement();
+                 var result = statement.executeQuery("PRAGMA user_version")) {
+                if (!result.next() || result.getInt(1) != SCHEMA_VERSION) {
+                    throw new SQLException("Select a supported MLTrack SQLite archive.");
+                }
+            }
+            load(connection, imported);
+            connection.commit();
+        } catch (IllegalArgumentException error) {
+            throw new SQLException("The source archive contains invalid run data.", error);
+        }
+
+        var runs = imported.getAll();
+        runs.sort(Comparator.comparingInt(Experiment::getId));
+        ExperimentTracker snapshot = new ExperimentTracker();
+        transaction(connection -> {
+            for (Experiment run : runs) writeRun(connection, run, INSERT_RUN, false);
+            load(connection, snapshot);
+        });
+        tracker.replaceWith(snapshot);
+        return runs.size();
     }
 
     public void exportCsv(Path destination) throws IOException, SQLException {

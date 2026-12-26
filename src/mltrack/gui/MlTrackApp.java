@@ -68,25 +68,25 @@ public final class MlTrackApp extends Application {
 
     @Override
     public void start(Stage stage) {
-        String file = getParameters().getRaw().stream().findFirst().orElse("experiments.sqlite");
-        Path dataFile = Path.of(file).toAbsolutePath();
         Label status = new Label();
         status.setWrapText(true);
         status.getStyleClass().add("status-text");
         Button add = new Button("Add experiment");
         add.getStyleClass().add("primary-button");
-        Button importButton = new Button("Import CSV");
-        importButton.setOnAction(event -> importCsv(stage, status));
+        Button importButton = new Button("Import runs");
+        importButton.setOnAction(event -> importRuns(stage, status));
         Button backupButton = new Button("Export archive");
         backupButton.setOnAction(event -> exportArchive(stage, status));
         TrialComparisonPane comparison = new TrialComparisonPane(tracker);
         boolean archiveReady;
         try {
+            var arguments = getParameters().getRaw();
+            Path dataFile = arguments.isEmpty() ? SqliteArchive.defaultPath() : Path.of(arguments.getFirst());
             archive = new SqliteArchive(dataFile);
             archive.load(tracker);
             refreshRuns();
             archiveReady = true;
-        } catch (SQLException error) {
+        } catch (IOException | SQLException error) {
             archiveReady = false;
             add.setDisable(true);
             importButton.setDisable(true);
@@ -275,7 +275,7 @@ public final class MlTrackApp extends Application {
         help.getStyleClass().add("help-button");
         help.setAccessibleText("How to use MLTrack");
         Tooltip guide = new Tooltip("""
-                In Experiments, add or import runs. Select a saved run to see its settings and scores.
+                In Experiments, add runs or import a CSV or an existing MLTrack SQLite archive. Select a saved run to see its settings and scores.
 
                 In Compare trials, choose a metric and ranking order. You can filter by dataset, score, run ID or name, model type, and repeated configurations. Select Compare, then use Jump to chart. Clear resets all comparison filters.
 
@@ -314,14 +314,17 @@ public final class MlTrackApp extends Application {
         return column;
     }
 
-    private void importCsv(Stage stage, Label status) {
+    private void importRuns(Stage stage, Label status) {
         FileChooser chooser = new FileChooser();
-        chooser.setTitle("Import MLTrack archive CSV");
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("CSV files", "*.csv"));
+        chooser.setTitle("Import MLTrack runs");
+        chooser.getExtensionFilters().addAll(
+                new FileChooser.ExtensionFilter("MLTrack CSV and SQLite files", "*.csv", "*.sqlite", "*.sqlite3", "*.db"),
+                new FileChooser.ExtensionFilter("All files", "*.*"));
         File source = chooser.showOpenDialog(stage);
         if (source == null) return;
         try {
-            int count = archive.importCsv(source.toPath(), tracker);
+            int count = source.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".csv")
+                    ? archive.importCsv(source.toPath(), tracker) : archive.importArchive(source.toPath(), tracker);
             refreshRuns();
             status.setText("Imported " + count + " experiments.");
         } catch (IOException | SQLException error) {

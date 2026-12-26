@@ -68,6 +68,48 @@ class SqliteArchiveTest {
     }
 
     @Test
+    void importsAnExistingSqliteArchiveWithoutWritingToIt() throws Exception {
+        Path source = scratch.resolve("old archive #1.sqlite");
+        SqliteArchive original = new SqliteArchive(source);
+        original.importCsv(Path.of("examples", "model-examples.csv"), new ExperimentTracker());
+        byte[] originalBytes = Files.readAllBytes(source);
+        Path destination = scratch.resolve("new.sqlite");
+        SqliteArchive installed = new SqliteArchive(destination);
+        ExperimentTracker tracker = new ExperimentTracker();
+        installed.importCsv(csv("existing.csv", LEGACY_HEADER + FIRST), tracker);
+        assertEquals(2, installed.importArchive(source, tracker));
+
+        ExperimentTracker reopened = new ExperimentTracker();
+        new SqliteArchive(destination).load(reopened);
+        assertEquals(List.of(101, 401, 402), reopened.getAll().stream().map(run -> run.getId()).sorted().toList());
+        assertEquals("IRIS", reopened.findById(402).getDataset().getId());
+        assertEquals(0.95, reopened.findById(402).getResults().getFirst().getValue());
+        assertArrayEquals(originalBytes, Files.readAllBytes(source));
+        assertThrows(IOException.class, () -> installed.importArchive(destination, tracker));
+    }
+
+    @Test
+    void sqliteImportRollsBackOnDuplicateAndRejectsUnrelatedDatabases() throws Exception {
+        Path source = scratch.resolve("old.sqlite");
+        SqliteArchive original = new SqliteArchive(source);
+        original.importCsv(csv("old.csv", LEGACY_HEADER + FIRST + SECOND), new ExperimentTracker());
+        Path destination = scratch.resolve("new.sqlite");
+        SqliteArchive installed = new SqliteArchive(destination);
+        ExperimentTracker tracker = new ExperimentTracker();
+        installed.importCsv(csv("existing.csv", LEGACY_HEADER + SECOND), tracker);
+
+        SQLException error = assertThrows(SQLException.class, () -> installed.importArchive(source, tracker));
+        assertTrue(error.getMessage().contains("Duplicate experiment ID: 102"));
+        assertNull(tracker.findById(101));
+        installed.load(tracker);
+        assertNull(tracker.findById(101));
+        assertEquals("Second", tracker.findById(102).getName());
+        Path unrelated = Files.createFile(scratch.resolve("unrelated.sqlite"));
+        assertThrows(SQLException.class, () -> installed.importArchive(unrelated, tracker));
+        assertEquals(0L, Files.size(unrelated));
+    }
+
+    @Test
     void csvLoadKeepsExistingTrackerIntactOnDuplicate() throws Exception {
         ExperimentTracker tracker = new ExperimentTracker();
         new ExperimentCsv(csv("seed.csv", LEGACY_HEADER + SECOND)).load(tracker);

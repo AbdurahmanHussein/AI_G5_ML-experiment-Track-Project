@@ -18,15 +18,15 @@ public class Main {
     private static SqliteArchive archive;
 
     public static void main(String[] args) {
-        Path dataFile = Path.of(args.length == 0 ? "experiments.sqlite" : args[0]).toAbsolutePath();
-        System.out.println("SQLite archive: " + dataFile);
         try {
+            Path dataFile = (args.length == 0 ? SqliteArchive.defaultPath() : Path.of(args[0])).toAbsolutePath();
+            System.out.println("SQLite archive: " + dataFile);
             archive = new SqliteArchive(dataFile);
             archive.load(tracker);
             runMenu();
         } catch (java.util.NoSuchElementException endOfInput) {
             System.out.println("\nTerminal input ended. Any unfinished entry was discarded.");
-        } catch (SQLException error) {
+        } catch (IOException | SQLException error) {
             System.err.println("Storage error: " + error.getMessage());
             System.err.println("MLTrack closed. Check the data file before trying again.");
         }

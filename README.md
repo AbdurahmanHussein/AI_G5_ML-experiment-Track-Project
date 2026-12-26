@@ -6,7 +6,7 @@ MLTrack is a Java desktop application for recording and comparing machine learni
 
 - Add, view, search, edit, and delete experiment records in the console or JavaFX, with confirmation before deletion.
 - Record decision tree or neural network settings, parameters, and multiple evaluation metrics. Reuse dataset IDs when entering runs.
-- Rank trials by a selected metric, filter by dataset or score, and view the results as a table and bar chart in JavaFX.
+- Rank trials by a selected metric and view the results in a table, bar chart, and line chart. Filters cover dataset, score, run ID or name, model type, and repeated configurations.
 - Import legacy and current MLTrack CSV files, export a full archive backup, and restore it into a fresh SQLite database.
 - Export the current JavaFX ranking as a CSV report for analysis in a spreadsheet or another tool.
 
@@ -34,6 +34,8 @@ During the early stages, teammates shared their work directly with Abdurahman, w
 
 ## Compare trial examples
 
+Import [the two model examples](examples/model-examples.csv) and compare `IRIS` by `accuracy`. Run 401 is a decision tree with a maximum depth of 4. Run 402 is a neural network with 2 layers. Use the **Model type** filter to show either model.
+
 The synthetic [comparison CSV](examples/comparison-runs.csv) illustrates two datasets, an unlinked run, an unscored run, and repeated tree settings. Import it into a fresh SQLite archive to try these comparisons:
 
 - Choose **6. Compare trials**, enter `IRIS` and `accuracy`, choose higher scores first, then press Enter for no cutoff. Expect IDs 302, 301, 303, and 307. The tied scores are ordered by experiment ID. Runs 301 and 303 share a configuration.
@@ -42,7 +44,13 @@ The synthetic [comparison CSV](examples/comparison-runs.csv) illustrates two dat
 
 Metric names are case-insensitive. If a run has multiple entries for one metric, comparison uses its last value. Runs without a finite value for that metric are skipped. Repeated configurations are flagged among ranked runs with the same dataset ID, model type, model size, and parameter name-value pairs. The order of the parameters can differ.
 
-## Requirements
+## Run the portable Windows app
+
+Extract the entire Windows ZIP to a folder and open `MLTrack.exe`. Keep the extracted folders together. Java and JavaFX are included. MLTrack creates its archive at `%LOCALAPPDATA%\MLTrack\experiments.sqlite`. Try the sample CSVs in the `examples` folder through **Import runs**.
+
+To bring over existing runs, go to **Experiments → Import runs** and choose your older MLTrack SQLite file. Look in the old project's working folder or at the path passed to the previous launcher, such as `out/demo.sqlite`. You can also import a CSV backup. Import copies runs into the current archive. A duplicate run ID or conflicting dataset name rejects the entire import.
+
+## Requirements for building from source
 
 - JDK 21 as the team baseline. The build targets Java 21.
 - JavaFX 21 for the graphical interface. The console runs with the JDK and SQLite driver's JAR.
@@ -68,7 +76,7 @@ $jdk = 'C:\Program Files\Java\jdk-21\bin'
 
 A successful launch prints the SQLite archive path and the **ML Experiment Tracker** menu. On a fresh archive, option `2` displays `No experiments available.` Use option `0` to exit.
 
-Both interfaces use `experiments.sqlite` in the working directory. Pass a SQLite file path after the application class name to use a different archive. Close one interface before editing the same archive in the other so both open with current data.
+Both interfaces default to `%LOCALAPPDATA%\MLTrack\experiments.sqlite` on Windows. Pass a SQLite file path after the application class name to use a different archive. Close one interface before editing the same archive in the other so both open with current data.
 
 ## Run the JavaFX interface on Windows
 
@@ -90,11 +98,11 @@ Select a saved row to inspect its parameters and results.
 
 ## Import and back up an archive
 
-- Choose **Import CSV** in the Experiments tab or option **7** in the console. Select an existing MLTrack archive CSV. Both the original nine-column format and the format with dataset columns are supported. A malformed row, duplicate experiment ID, or conflicting name for a dataset ID rejects the entire import. The source file is kept as it is.
+- Choose **Import runs** in the Experiments tab or option **7** in the console to import an MLTrack CSV. Both the original nine-column format and the format with dataset columns are supported. A malformed row, duplicate experiment ID, or conflicting name for a dataset ID rejects the entire import. The source file is kept as it is.
 - Choose **Export archive** or console option **8** and give the backup a new filename. The backup contains all runs and their settings, metrics, and dataset links. To restore it, launch MLTrack with a new SQLite file path and import the backup.
 - **Export results** on the comparison tab still produces the ranked report. Use **Export archive** for a restorable copy.
 
-Open the **Compare trials** tab to rank runs in a table and bar chart. Enter a dataset ID or leave it blank for all datasets. For the sample runs, try `IRIS` with `accuracy` and **Higher is better**. Runs 302, 301, 303, and 307 should appear in order, with 301 and 303 flagged as repeated configurations.
+Open **Compare trials** to rank runs, then select **Jump to chart** for both charts. With only the comparison sample imported, try `IRIS` with `accuracy` and **Higher is better**. Runs 302, 301, 303, and 307 should appear in order, with 301 and 303 flagged as repeated configurations. **Ctrl + / Ctrl −** zooms the page, **Ctrl + 0** resets it, and the chart controls adjust chart zoom independently.
 
 Choose **Export results** to save the current ranking to a new CSV file. It includes position, ID, experiment name, dataset ID, model, parameters, metric, and score. Choose a new filename for each export.
 
@@ -105,6 +113,17 @@ In the console, update an experiment with option **4**, then select the field to
 With JDK 21 on your PATH, run `.\check-sqlite.cmd` from the project root. It opens or creates `experiments.sqlite` and prints its location after checking it. Run it again to verify reopening. Pass a file path as an argument to check a different archive.
 
 The setup command initializes the schema for a new archive and checks an existing archive before reporting that it is ready.
+
+## Build the portable Windows ZIP
+
+From PowerShell, run the SQLite setup command, then build with a Windows JDK and Windows JavaFX SDK for the same CPU architecture.
+
+```powershell
+.\check-sqlite.cmd out/sqlite/check.sqlite
+.\package-windows.ps1 -Jdk 'C:\path\to\jdk' -JavaFx 'C:\path\to\javafx-sdk\lib'
+```
+
+The script prints the path to the ZIP under `out`. Build with JDK 22 or later for the bundled runtime. The application classes target Java 21.
 
 ## Run the regression tests
 
