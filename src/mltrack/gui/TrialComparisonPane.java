@@ -412,8 +412,9 @@ final class TrialComparisonPane extends VBox {
         scoreLine.getData().clear();
         lineRunAxis.setCategories(FXCollections.observableArrayList(ranked.stream()
                 .map(run -> "#" + run.experiment().getId()).toList()));
-        // Let the axis lay out labels from the new series in ranking order.
-        runAxis.invalidateRange(List.of());
+        // Prefill reversed category order before series insertion; avoids JavaFX 27 category insertion failure.
+        runAxis.setCategories(FXCollections.observableArrayList(ranked.reversed().stream()
+                .map(run -> "#" + run.experiment().getId()).toList()));
         chart.setVisible(!ranked.isEmpty());
         chartPair.setPrefHeight(Math.max(342, 40.0 * ranked.size() + 107));
         layoutChart();
@@ -467,6 +468,10 @@ final class TrialComparisonPane extends VBox {
             String repeat = repeatLabels.get(id);
             if (repeat != null) label += " · " + repeat;
             var point = new StackPane();
+            // Give markers a stable size even when the chart is recreated while zoomed.
+            point.setMinSize(10, 10);
+            point.setPrefSize(10, 10);
+            point.setMaxSize(10, 10);
             point.setAccessibleText(label);
             Tooltip.install(point, new Tooltip(label));
             XYChart.Data<String, Number> item = new XYChart.Data<>("#" + id, run.score());
