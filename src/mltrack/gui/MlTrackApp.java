@@ -21,6 +21,7 @@ import javafx.application.Application;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.collections.ListChangeListener;
 import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -28,6 +29,8 @@ import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ChoiceDialog;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
@@ -37,6 +40,7 @@ import javafx.scene.control.TabPane;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.control.SelectionMode;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
@@ -75,6 +79,8 @@ public final class MlTrackApp extends Application {
         add.getStyleClass().add("primary-button");
         Button importButton = new Button("Import runs");
         importButton.setOnAction(event -> importRuns(stage, status));
+        Button examplesButton = new Button("Load examples");
+        examplesButton.setOnAction(event -> importExamples(stage, status));
         Button backupButton = new Button("Export archive");
         backupButton.setOnAction(event -> exportArchive(stage, status));
         TrialComparisonPane comparison = new TrialComparisonPane(tracker);
@@ -90,12 +96,15 @@ public final class MlTrackApp extends Application {
             archiveReady = false;
             add.setDisable(true);
             importButton.setDisable(true);
+            examplesButton.setDisable(true);
             backupButton.setDisable(true);
             comparison.setDisable(true);
             status.setText("Could not open the SQLite archive: " + error.getMessage());
         }
 
-        TableView<Experiment> table = new TableView<>(runs);
+        TableView<Experiment> table = new TableView<>();
+        table.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+        table.setAccessibleText("Saved experiments. Ctrl-click rows to select several, or Shift-click a range.");
         TableColumn<Experiment, Integer> idColumn = column("ID", Experiment::getId, 90);
         idColumn.setMinWidth(90);
         table.getColumns().add(idColumn);
@@ -107,42 +116,67 @@ public final class MlTrackApp extends Application {
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         search.setPromptText("Search by experiment or model name");
         search.setAccessibleText("Search saved runs");
-        search.textProperty().addListener((observable, previous, keyword) -> refreshRuns());
+        search.textProperty().addListener((observable, previous, keyword) -> {
+            table.getSelectionModel().clearSelection();
+            refreshRuns();
+        });
         Button edit = new Button("Edit");
-        Button delete = new Button("Delete");
+        Button delete = new Button("Delete selected");
         delete.getStyleClass().add("danger-button");
-        var noSelection = table.getSelectionModel().selectedItemProperty().isNull();
+        Button clearSelection = new Button("Clear selection");
+        Label selectionCount = heading("0 selected", "status-text");
+        selectionCount.setAccessibleText("0 experiments selected");
+        var selectedItems = table.getSelectionModel().getSelectedItems();
+        var selectedCount = javafx.beans.binding.Bindings.size(selectedItems);
         if (archiveReady) {
-            edit.disableProperty().bind(noSelection);
-            delete.disableProperty().bind(noSelection);
+            edit.disableProperty().bind(selectedCount.isNotEqualTo(1));
+            delete.disableProperty().bind(selectedCount.isEqualTo(0));
         } else {
             edit.setDisable(true);
             delete.setDisable(true);
         }
-        delete.setOnAction(event -> deleteRun(stage, table.getSelectionModel().getSelectedItem(), status));
+        clearSelection.disableProperty().bind(selectedCount.isEqualTo(0));
+        clearSelection.setOnAction(event -> table.getSelectionModel().clearSelection());
+        delete.setOnAction(event -> deleteRuns(stage, List.copyOf(selectedItems), status));
 
         RunDetails details = new RunDetails();
-        table.getSelectionModel().selectedItemProperty().addListener((observable, previous, selected) ->
-                details.show(selected));
-        table.setPrefHeight(265);
+        selectedItems.addListener((ListChangeListener<Experiment>) change -> {
+            int count = selectedItems.size();
+            selectionCount.setText(count + " selected");
+            selectionCount.setAccessibleText(count + " experiments selected");
+            details.show(count == 1 ? selectedItems.getFirst() : null);
+        });
+        // Paginating, editing/importing or searching always clears selections.
+        PagedTable<Experiment> savedPages = new PagedTable<>(table);
+        savedPages.setRows(runs);
+        runs.addListener((ListChangeListener<Experiment>) change -> savedPages.setRows(runs));
 
         HBox runActions = new HBox(8, search, edit, delete);
         HBox.setHgrow(search, Priority.ALWAYS);
-        VBox savedRuns = new VBox(10, heading("Saved runs", "panel-title"), runActions, table);
+        Label selectionHelp = heading("Ctrl-click or Shift-click rows on this page. Changing pages clears selection.", "status-text");
+        selectionHelp.setWrapText(true);
+        Button jumpDetails = new Button("Run details");
+        jumpDetails.disableProperty().bind(selectedCount.isNotEqualTo(1));
+        HBox selectionActions = new HBox(8, selectionCount, selectionHelp, clearSelection, jumpDetails);
+        selectionActions.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(selectionHelp, Priority.ALWAYS);
+        VBox savedRuns = new VBox(10, heading("Saved runs", "panel-title"), runActions, selectionActions, savedPages);
         savedRuns.getStyleClass().add("panel");
         status.visibleProperty().bind(status.textProperty().isNotEmpty());
         status.managedProperty().bind(status.visibleProperty());
-        HBox actions = new HBox(8, importButton, backupButton, add);
+        HBox actions = new HBox(8, importButton, examplesButton, backupButton, add);
         VBox experiments = new VBox(12, toolbar(heading("Experiments", "page-title"), actions),
                 status, savedRuns, details);
         experiments.getStyleClass().add("screen");
         ZoomablePage savedPage = new ZoomablePage(experiments);
+        savedPage.enablePageScrollOwner();
+        jumpDetails.setOnAction(event -> savedPage.scrollTo(details));
         Tab experimentTab = new Tab("Experiments", savedPage);
         Runnable backToSaved = () -> experimentTab.setContent(savedPage);
         ExperimentForm form = new ExperimentForm(backToSaved, runId -> {
             status.setText("Saved experiment #" + runId + ".");
             Experiment saved = tracker.findById(runId);
-            if (runs.contains(saved)) table.getSelectionModel().select(saved);
+            if (runs.contains(saved)) savedPages.showRow(saved);
             savedPage.setVvalue(0);
         });
         VBox editor = new VBox(form);
@@ -157,7 +191,8 @@ public final class MlTrackApp extends Application {
             form.id.requestFocus();
         });
         edit.setOnAction(event -> {
-            Experiment selected = table.getSelectionModel().getSelectedItem();
+            if (selectedItems.size() != 1) return;
+            Experiment selected = selectedItems.getFirst();
             editPage.setVvalue(0);
             experimentTab.setContent(editPage);
             form.beginEdit(selected);
@@ -179,11 +214,11 @@ public final class MlTrackApp extends Application {
             mark.getChildren().add(bar);
         }
         mark.getChildren().getFirst().getStyleClass().add("top-mark-bar");
-        Label ethiopic = heading("ማላ", "brand-title");
+        Label ethiopic = heading("ማለ", "brand-title");
         ethiopic.getStyleClass().add("brand-ethiopic");
         HBox wordmark = new HBox(ethiopic, heading("Track", "brand-title"));
         wordmark.setAlignment(Pos.BASELINE_LEFT);
-        wordmark.setAccessibleText("ማላTrack");
+        wordmark.setAccessibleText(ethiopic.getText() + "Track");
         VBox product = new VBox(0, wordmark, heading("Experiment archive", "brand-subtitle"));
         HBox productIdentity = new HBox(10, mark, product);
         productIdentity.setAlignment(Pos.CENTER_LEFT);
@@ -204,7 +239,17 @@ public final class MlTrackApp extends Application {
         resetPageZoom.setOnAction(event -> zoomPage.accept(0));
         HBox pageZoom = new HBox(4, heading("Page zoom", "brand-subtitle"), zoomOut, resetPageZoom, zoomIn);
         pageZoom.setAlignment(Pos.CENTER_RIGHT);
-        HBox headerActions = new HBox(10, pageZoom, themeToggle, helpButton());
+        Button pageUp = pageZoomButton("Up", "Scroll page up");
+        Button pageDown = pageZoomButton("Down", "Scroll page down");
+        pageUp.setOnAction(event -> {
+            if (tabs.getSelectionModel().getSelectedItem().getContent() instanceof ZoomablePage page) page.movePage(-1);
+        });
+        pageDown.setOnAction(event -> {
+            if (tabs.getSelectionModel().getSelectedItem().getContent() instanceof ZoomablePage page) page.movePage(1);
+        });
+        HBox pageScroll = new HBox(4, pageUp, pageDown);
+        pageScroll.setAlignment(Pos.CENTER_RIGHT);
+        HBox headerActions = new HBox(10, pageScroll, pageZoom, themeToggle, helpButton());
         headerActions.setAlignment(Pos.CENTER_RIGHT);
         HBox header = toolbar(productIdentity, headerActions);
         header.getStyleClass().add("app-header");
@@ -275,9 +320,11 @@ public final class MlTrackApp extends Application {
         help.getStyleClass().add("help-button");
         help.setAccessibleText("How to use MLTrack");
         Tooltip guide = new Tooltip("""
-                In Experiments, add runs or import a CSV or an existing MLTrack SQLite archive. Select a saved run to see its settings and scores.
+                In Experiments, add runs, load bundled examples, or import a CSV or an existing MLTrack SQLite archive. Import previews let you keep existing experiments or explicitly back up and replace them. Select a saved run to see its settings and scores.
 
-                In Compare trials, choose a metric and ranking order. You can filter by dataset, score, run ID or name, model type, and repeated configurations. Select Compare, then use Jump to chart. Clear resets all comparison filters.
+                In Compare trials, choose a metric and ranking order. You can filter by dataset, score, run ID or name, model type, and repeated configurations. Select Compare, then use Jump to chart. Clear resets all comparison filters. Large charts stack; use Jump to line and scroll the line chart horizontally. Use Previous and Next to browse table pages; wheel, Page Up/Down and the Up/Down header buttons move the surrounding page.
+
+                Ctrl-click saved rows or Shift-click a range on the current page to select several. Changing table pages or search clears selected rows. Delete selected lists the exact records and backs up the archive before removing them. Edit is available only for one selected record.
 
                 Page zoom works in both tabs. Use Ctrl + or Ctrl −, and Ctrl + 0 to reset.
 
@@ -323,13 +370,87 @@ public final class MlTrackApp extends Application {
         File source = chooser.showOpenDialog(stage);
         if (source == null) return;
         try {
-            int count = source.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".csv")
-                    ? archive.importCsv(source.toPath(), tracker) : archive.importArchive(source.toPath(), tracker);
-            refreshRuns();
-            status.setText("Imported " + count + " experiments.");
+            confirmImport(stage, status, archive.prepareImport(source.toPath()), source.getName());
         } catch (IOException | SQLException error) {
             status.setText("Import failed: " + error.getMessage());
         }
+    }
+
+    private void importExamples(Stage stage, Label status) {
+        String trees = "Decision Tree examples";
+        String networks = "Neural Network examples";
+        String all = "All examples";
+        ChoiceDialog<String> choice = new ChoiceDialog<>(all, trees, networks, all);
+        choice.initOwner(stage);
+        choice.setTitle("Load example experiments");
+        choice.setHeaderText("Choose a model type or all examples");
+        choice.setContentText("Examples:");
+        styleDialog(stage, choice.getDialogPane());
+        var selected = choice.showAndWait();
+        if (selected.isEmpty()) return;
+        try {
+            String option = selected.get();
+            confirmImport(stage, status, archive.prepareExamples(!option.equals(networks), !option.equals(trees)),
+                    option + " (reproduced on a public benchmark; see examples/EXAMPLE-SOURCES.md)");
+        } catch (IOException | SQLException error) {
+            status.setText("Could not load examples: " + error.getMessage());
+        }
+    }
+
+    private void confirmImport(Stage stage, Label status, SqliteArchive.ImportPlan plan, String source)
+            throws SQLException {
+        var preview = archive.previewImport(plan, tracker);
+        ButtonType append = new ButtonType("Keep and import", ButtonBar.ButtonData.OK_DONE);
+        ButtonType replace = new ButtonType("Back up and replace", ButtonBar.ButtonData.OTHER);
+        Alert dialog = new Alert(Alert.AlertType.CONFIRMATION);
+        dialog.initOwner(stage);
+        dialog.setTitle("Review import");
+        dialog.setHeaderText(source);
+        String summary = "Incoming experiments: " + preview.incoming()
+                + "\nCurrently saved: " + preview.existing()
+                + "\nAlready loaded examples: " + preview.alreadyPresent()
+                + "\nConflicting IDs: " + preview.idConflicts()
+                + "\n\nChoose Keep and import to retain your saved experiments."
+                + "\nReplacing is optional and creates a CSV backup first.";
+        dialog.setContentText(summary);
+        dialog.getButtonTypes().setAll(append, replace, ButtonType.CANCEL);
+        styleDialog(stage, dialog.getDialogPane());
+        ((Button) dialog.getDialogPane().lookupButton(append)).setDisable(preview.idConflicts() > 0);
+        ((Button) dialog.getDialogPane().lookupButton(replace)).setDisable(preview.existing() == 0);
+        ((Button) dialog.getDialogPane().lookupButton(append)).setDefaultButton(false);
+        ((Button) dialog.getDialogPane().lookupButton(ButtonType.CANCEL)).setDefaultButton(true);
+        ButtonType action = dialog.showAndWait().orElse(ButtonType.CANCEL);
+        if (action != append && action != replace) return;
+        if (action == replace) {
+            Alert second = new Alert(Alert.AlertType.CONFIRMATION,
+                    "Remove all " + preview.existing() + " saved experiments and import "
+                            + preview.incoming() + " incoming experiments? A CSV backup will be saved first.",
+                    ButtonType.CANCEL, ButtonType.OK);
+            second.initOwner(stage);
+            second.setTitle("Confirm archive replacement");
+            second.setHeaderText("Replace every saved experiment?");
+            styleDialog(stage, second.getDialogPane());
+            Button proceed = (Button) second.getDialogPane().lookupButton(ButtonType.OK);
+            proceed.setText("Back up and replace all");
+            proceed.setDefaultButton(false);
+            proceed.getStyleClass().add("danger-button");
+            ((Button) second.getDialogPane().lookupButton(ButtonType.CANCEL)).setDefaultButton(true);
+            if (second.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
+        }
+        var result = archive.applyImport(plan, preview, action == replace, tracker);
+        search.clear();
+        refreshRuns();
+        status.setText("Imported " + result.imported() + " experiments."
+                + (result.skipped() == 0 ? "" : " Skipped " + result.skipped() + " unchanged examples.")
+                + (result.backup() == null ? "" : " Previous archive backed up to " + result.backup()));
+    }
+
+    private static void styleDialog(Stage stage, javafx.scene.control.DialogPane dialog) {
+        dialog.getStyleClass().add("mltrack");
+        dialog.getStylesheets().addAll(stage.getScene().getStylesheets());
+        dialog.pseudoClassStateChanged(DARK_MODE,
+                stage.getScene().getRoot().getPseudoClassStates().contains(DARK_MODE));
+        dialog.setMinWidth(460);
     }
 
     private void exportArchive(Stage stage, Label status) {
@@ -347,29 +468,36 @@ public final class MlTrackApp extends Application {
         }
     }
 
-    private void deleteRun(Stage stage, Experiment selected, Label status) {
-        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
-                "Delete experiment #" + selected.getId() + " (" + selected.getName() + ")?",
-                ButtonType.CANCEL, ButtonType.OK);
+    private void deleteRuns(Stage stage, List<Experiment> selected, Label status) {
+        if (selected.isEmpty()) return;
+        List<Experiment> confirmed = selected.stream().sorted(Comparator.comparingInt(Experiment::getId)).toList();
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
         confirm.initOwner(stage);
-        confirm.setTitle("Delete experiment");
-        confirm.setHeaderText(null);
+        confirm.setTitle("Delete selected experiments");
+        confirm.setHeaderText("Delete exactly " + confirmed.size() + " selected experiment(s)?");
+        TextArea records = new TextArea(confirmed.stream()
+                .map(run -> "#" + run.getId() + "  " + run.getName()).collect(Collectors.joining("\n")));
+        records.setEditable(false);
+        records.setWrapText(true);
+        records.setPrefRowCount(Math.clamp(confirmed.size(), 2, 8));
+        Label explanation = new Label("Only the listed records will be deleted. A restorable archive backup is created first.");
+        explanation.setWrapText(true);
         var dialog = confirm.getDialogPane();
-        dialog.getStyleClass().add("mltrack");
-        dialog.getStylesheets().addAll(stage.getScene().getStylesheets());
-        dialog.pseudoClassStateChanged(DARK_MODE, stage.getScene().getRoot().getPseudoClassStates().contains(DARK_MODE));
+        dialog.setContent(new VBox(8, explanation, records));
+        confirm.getButtonTypes().setAll(ButtonType.CANCEL, ButtonType.OK);
+        styleDialog(stage, dialog);
         Button confirmButton = (Button) dialog.lookupButton(ButtonType.OK);
-        confirmButton.setText("Delete");
+        confirmButton.setText("Back up and delete selected");
         confirmButton.setDefaultButton(false);
+        confirmButton.getStyleClass().add("danger-button");
         ((Button) dialog.lookupButton(ButtonType.CANCEL)).setDefaultButton(true);
         if (confirm.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
         try {
-            archive.delete(selected.getId());
-            tracker.removeExperiment(selected.getId());
+            Path backup = archive.deleteSelected(confirmed, tracker);
             refreshRuns();
-            status.setText("Deleted experiment #" + selected.getId() + ".");
+            status.setText("Deleted " + confirmed.size() + " experiment(s). Previous archive backed up to " + backup);
         } catch (SQLException error) {
-            status.setText("Could not delete the experiment: " + error.getMessage());
+            status.setText("Could not delete selected experiments: " + error.getMessage());
         }
     }
 

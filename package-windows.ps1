@@ -38,6 +38,14 @@ Copy-Item -LiteralPath @(
     (Join-Path $resources 'Poppins-Bold.ttf')
     (Join-Path $resources 'Poppins-OFL.txt')
 ) -Destination (Join-Path $classes 'mltrack/gui')
+$exampleFiles = @(
+    (Join-Path $PSScriptRoot 'examples/decision-tree-examples.csv')
+    (Join-Path $PSScriptRoot 'examples/neural-network-examples.csv')
+    (Join-Path $PSScriptRoot 'examples/EXAMPLE-SOURCES.md')
+)
+$exampleResources = Join-Path $classes 'mltrack/examples'
+New-Item -ItemType Directory -Path $exampleResources | Out-Null
+Copy-Item -LiteralPath $exampleFiles -Destination $exampleResources
 $manifest = Join-Path $build 'manifest.mf'
 Set-Content -LiteralPath $manifest -Encoding ascii -Value "Class-Path: $driverName"
 & "$jdkBin/jar.exe" --create --file (Join-Path $inputFiles 'mltrack.jar') --manifest $manifest -C $classes .
@@ -58,10 +66,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Could not create the portable Windows app.' }
 $image = Join-Path $output 'MLTrack'
 $examples = Join-Path $image 'examples'
 New-Item -ItemType Directory -Path $examples | Out-Null
-Copy-Item -LiteralPath @(
-    (Join-Path $PSScriptRoot 'examples/model-examples.csv')
-    (Join-Path $PSScriptRoot 'examples/comparison-runs.csv')
-) -Destination $examples
+Copy-Item -LiteralPath $exampleFiles -Destination $examples
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'examples/reproduce-benchmarks.cjs') -Destination $examples
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README.md') -Destination $image
 
 $zip = Join-Path $build 'MLTrack-Windows.zip'

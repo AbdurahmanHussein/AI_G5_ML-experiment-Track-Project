@@ -39,9 +39,13 @@ public final class ExperimentCsv {
     }
 
     List<RunRow> readRows() throws IOException {
+        return readRows(Files.newBufferedReader(file));
+    }
+
+    static List<RunRow> readRows(BufferedReader reader) throws IOException {
         List<RunRow> runs = new ArrayList<>();
         ExperimentTracker validated = new ExperimentTracker();
-        try (BufferedReader input = Files.newBufferedReader(file)) {
+        try (BufferedReader input = reader) {
             String header = input.readLine();
             if (header != null && header.startsWith("\uFEFF")) header = header.substring(1);
             if (!HEADER.equals(header) && !LEGACY_HEADER.equals(header)) {
@@ -85,7 +89,7 @@ public final class ExperimentCsv {
         }
     }
 
-    private static String encode(Experiment e) {
+    static String encode(Experiment e) {
         Model model = e.getModel();
         String type, depth = "", layers = "";
         if (model instanceof DecisionTree tree) {

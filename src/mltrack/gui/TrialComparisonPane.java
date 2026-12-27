@@ -35,11 +35,11 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
-import javafx.scene.layout.ColumnConstraints;
+
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
-import javafx.scene.layout.RowConstraints;
+
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -68,8 +68,10 @@ final class TrialComparisonPane extends VBox {
 
     private final ExperimentTracker tracker;
     private final Map<Integer, String> repeatLabels = new HashMap<>();
-    private final TextField dataset = new TextField();
-    private final TextField metric = new TextField("accuracy");
+    private final ComboBox<String> datasetChoices = new ComboBox<>();
+    private final ComboBox<String> metricChoices = new ComboBox<>();
+    private final TextField dataset = datasetChoices.getEditor();
+    private final TextField metric = metricChoices.getEditor();
     private final TextField cutoff = new TextField();
     private final TextField runSearch = new TextField();
     private final ComboBox<ModelFilter> modelType = new ComboBox<>(
@@ -81,6 +83,8 @@ final class TrialComparisonPane extends VBox {
     private final Label status = new Label();
     private final Label repeats = new Label();
     private final TableView<ExperimentTracker.ScoredRun> table = new TableView<>();
+    private final PagedTable<ExperimentTracker.ScoredRun> rankedPages;
+    private List<ExperimentTracker.ScoredRun> allRanked = List.of();
     private final NumberAxis scoreAxis = new NumberAxis();
     private final CategoryAxis runAxis = new CategoryAxis();
     private final BarChart<Number, String> chart = new BarChart<>(scoreAxis, runAxis);
@@ -91,6 +95,10 @@ final class TrialComparisonPane extends VBox {
     private final Label lineCaption = MlTrackApp.heading("", "status-text");
     private final Label emptyChart = MlTrackApp.heading("Compare runs to see their scores here.", "status-text");
     private final GridPane chartPair = new GridPane();
+    private final VBox barSection = chartSection("Bar chart", barCaption, chart);
+    private final VBox lineSection = chartSection("Line chart", lineCaption, scoreLine);
+    private final ScrollPane lineViewport = new ScrollPane(lineSection);
+    private int resultCount;
     private final Group scaledChart = new Group(chartPair);
     private final Scale chartScale = new Scale(1, 1);
     private final ScrollPane chartViewport = new ScrollPane(new Group(scaledChart));
@@ -105,8 +113,25 @@ final class TrialComparisonPane extends VBox {
         this.tracker = tracker;
         getStyleClass().add("screen");
 
+        datasetChoices.setEditable(true);
+        metricChoices.setEditable(true);
+        datasetChoices.setPromptText("All datasets");
+        metricChoices.setPromptText("e.g. accuracy");
+        datasetChoices.setCellFactory(list -> new javafx.scene.control.ListCell<>() {
+            @Override protected void updateItem(String id, boolean empty) {
+                super.updateItem(id, empty);
+                setText(empty || id == null ? null : id.isEmpty() ? "All datasets" : id);
+            }
+        });
+        datasetChoices.setAccessibleText("Dataset ID");
+        metricChoices.setAccessibleText("Metric");
         dataset.setPromptText("All datasets");
         metric.setPromptText("e.g. accuracy");
+        metricChoices.setValue("accuracy");
+        metric.setText("accuracy");
+        updateFilterOptions();
+        datasetChoices.setOnShowing(event -> updateFilterOptions());
+        metricChoices.setOnShowing(event -> updateFilterOptions());
         cutoff.setPromptText("No cutoff");
         runSearch.setPromptText("ID, experiment name, or model name");
         modelType.setValue(ModelFilter.ALL);
@@ -122,6 +147,8 @@ final class TrialComparisonPane extends VBox {
         Button clear = new Button("Clear");
         clear.setMinWidth(Region.USE_PREF_SIZE);
         clear.setOnAction(event -> {
+            datasetChoices.setValue(null);
+            metricChoices.setValue(null);
             dataset.clear();
             metric.clear();
             cutoff.clear();
@@ -131,7 +158,7 @@ final class TrialComparisonPane extends VBox {
             order.getSelectionModel().selectFirst();
             showResults(List.of(), "");
             status.setText("Enter a metric and select Compare.");
-            metric.requestFocus();
+            metricChoices.requestFocus();
         });
         Button export = new Button("Export results");
         export.disableProperty().bind(javafx.beans.binding.Bindings.isEmpty(table.getItems()));
@@ -139,13 +166,16 @@ final class TrialComparisonPane extends VBox {
         Button jump = new Button("Jump to chart");
         jump.disableProperty().bind(export.disableProperty());
         jump.setOnAction(event -> jumpToChart());
-        HBox pageActions = new HBox(8, jump, export);
+        Button jumpLine = new Button("Jump to line");
+        jumpLine.disableProperty().bind(export.disableProperty());
+        jumpLine.setOnAction(event -> jumpToLine());
+        HBox pageActions = new HBox(8, jump, jumpLine, export);
         GridPane filters = new GridPane();
         filters.getStyleClass().add("panel");
         filters.setHgap(10);
         filters.setVgap(10);
-        var firstRow = List.of(MlTrackApp.field(new Label("Dataset ID"), dataset),
-                MlTrackApp.field(new Label("Metric"), metric),
+        var firstRow = List.of(MlTrackApp.field(new Label("Dataset ID"), datasetChoices),
+                MlTrackApp.field(new Label("Metric"), metricChoices),
                 MlTrackApp.field(new Label("Order"), order), MlTrackApp.field(cutoffLabel, cutoff));
         filters.addRow(0, firstRow.toArray(VBox[]::new));
         VBox searchField = MlTrackApp.field(new Label("Find runs"), runSearch);
@@ -157,7 +187,7 @@ final class TrialComparisonPane extends VBox {
         HBox filterActions = new HBox(8, compare, clear);
         filterActions.setAlignment(Pos.CENTER_RIGHT);
         filters.add(filterActions, 0, 2, 4, 1);
-        for (TextField field : List.of(dataset, metric, cutoff, runSearch)) {
+        for (TextField field : List.of(cutoff, runSearch)) {
             field.setOnAction(event -> refresh());
         }
 
@@ -208,17 +238,20 @@ final class TrialComparisonPane extends VBox {
         lineScoreAxis.setForceZeroInRange(false);
         lineScoreAxis.setMinorTickVisible(false);
         chartPair.setHgap(18);
-        ColumnConstraints barsWidth = new ColumnConstraints();
-        barsWidth.setPercentWidth(53);
-        ColumnConstraints lineWidth = new ColumnConstraints();
-        lineWidth.setPercentWidth(47);
-        chartPair.getColumnConstraints().addAll(barsWidth, lineWidth);
-        RowConstraints chartHeight = new RowConstraints();
-        chartHeight.setPercentHeight(100);
-        chartPair.getRowConstraints().add(chartHeight);
-        chartPair.add(chartSection("Bar chart", barCaption, chart), 0, 0);
-        chartPair.add(chartSection("Line chart", lineCaption, scoreLine), 1, 0);
-        VBox rankedPanel = new VBox(10, MlTrackApp.heading("Ranked runs", "panel-title"), table);
+        chartPair.setVgap(16);
+        GridPane.setValignment(barSection, javafx.geometry.VPos.TOP);
+        GridPane.setValignment(lineViewport, javafx.geometry.VPos.TOP);
+        lineViewport.setFitToWidth(false);
+        lineViewport.setFitToHeight(false);
+        lineViewport.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        lineViewport.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        lineViewport.setPannable(true);
+        lineViewport.getStyleClass().add("chart-viewport");
+        lineViewport.setAccessibleText("Line chart. Scroll horizontally to see more runs.");
+        chartPair.add(barSection, 0, 0);
+        chartPair.add(lineViewport, 1, 0);
+        rankedPages = new PagedTable<>(table);
+        VBox rankedPanel = new VBox(10, MlTrackApp.heading("Ranked runs", "panel-title"), rankedPages);
         rankedPanel.getStyleClass().add("panel");
         emptyChart.visibleProperty().bind(chart.visibleProperty().not());
         emptyChart.managedProperty().bind(emptyChart.visibleProperty());
@@ -231,7 +264,10 @@ final class TrialComparisonPane extends VBox {
         chartViewport.getStyleClass().add("chart-viewport");
         chartViewport.visibleProperty().bind(chart.visibleProperty());
         chartViewport.managedProperty().bind(chartViewport.visibleProperty());
-        chartViewport.viewportBoundsProperty().addListener((observable, previous, bounds) -> layoutChart());
+        chartViewport.viewportBoundsProperty().addListener((observable, previous, bounds) -> {
+            // Height changes from a scroll/layout pass must not restart chart layout.
+            if (Math.abs(bounds.getWidth() - previous.getWidth()) > 0.5) layoutChart();
+        });
         Button zoomOut = new Button("−");
         zoomOut.setAccessibleText("Zoom chart out");
         zoomOut.setOnAction(event -> zoomChart(-25));
@@ -257,6 +293,7 @@ final class TrialComparisonPane extends VBox {
         getChildren().addAll(MlTrackApp.toolbar(MlTrackApp.heading("Compare trials", "page-title"), pageActions),
                 filters, summary, rankedPanel, chartPanel);
         page = new ZoomablePage(this);
+        page.enablePageScrollOwner();
         showResults(List.of(), "");
     }
 
@@ -269,7 +306,7 @@ final class TrialComparisonPane extends VBox {
         zoomPercent = step == 0 ? 100 : Math.clamp(zoomPercent + step, 75, 200);
         zoomLabel.setText(zoomPercent + "%");
         chartViewport.setHbarPolicy(zoomPercent > 100
-                ? ScrollPane.ScrollBarPolicy.ALWAYS : ScrollPane.ScrollBarPolicy.NEVER);
+                ? ScrollPane.ScrollBarPolicy.AS_NEEDED : ScrollPane.ScrollBarPolicy.NEVER);
         if (zoomPercent <= 100) chartViewport.setHvalue(0);
         layoutChart();
         jumpToChart();
@@ -279,8 +316,38 @@ final class TrialComparisonPane extends VBox {
     private void layoutChart() {
         double scale = zoomPercent / 100.0;
         double width = chartViewport.getViewportBounds().getWidth();
-        double height = chartPair.getPrefHeight();
-        if (width > 0 && height > 0) chartPair.resize(width, height);
+        if (width <= 0) width = Math.max(620, getWidth() - 48);
+        // Small result sets remain side by side; larger sets stack so neither
+        // plot is cramped. Only the line chart pans horizontally for dense ranks.
+        boolean stacked = resultCount > 10 || width < 760;
+        double barWidth = stacked ? width : (width - chartPair.getHgap()) * 0.53;
+        double lineWindowWidth = stacked ? width : width - chartPair.getHgap() - barWidth;
+        double barHeight = Math.max(240, (resultCount <= 8 ? 41.0 : 30.0) * resultCount + 105);
+        double lineHeight = resultCount <= 8 ? 300 : 365;
+        double lineWidth = Math.max(lineWindowWidth - 2, 104 + resultCount * 42.0);
+        boolean lineOverflow = lineWidth > lineWindowWidth + 2;
+        double lineWindowHeight = lineHeight + (lineOverflow ? 23 : 3);
+        double height = stacked ? barHeight + chartPair.getVgap() + lineWindowHeight
+                : Math.max(barHeight, lineWindowHeight);
+
+        barSection.setMinSize(barWidth, barHeight);
+        barSection.setPrefSize(barWidth, barHeight);
+        barSection.setMaxSize(barWidth, barHeight);
+        lineSection.setMinSize(lineWidth, lineHeight);
+        lineSection.setPrefSize(lineWidth, lineHeight);
+        lineSection.setMaxSize(lineWidth, lineHeight);
+        lineViewport.setMinSize(lineWindowWidth, lineWindowHeight);
+        lineViewport.setPrefSize(lineWindowWidth, lineWindowHeight);
+        lineViewport.setMaxSize(lineWindowWidth, lineWindowHeight);
+        lineViewport.setHbarPolicy(lineOverflow ? ScrollPane.ScrollBarPolicy.AS_NEEDED : ScrollPane.ScrollBarPolicy.NEVER);
+        if (!lineOverflow) lineViewport.setHvalue(0);
+        GridPane.setColumnIndex(lineViewport, stacked ? 0 : 1);
+        GridPane.setRowIndex(lineViewport, stacked ? 1 : 0);
+        chartPair.setPrefSize(width, height);
+        chartPair.resize(width, height);
+        chart.setCategoryGap(Math.max(6, (barHeight - 100) / Math.max(1, resultCount) - 25));
+        chart.setBarGap(4);
+        lineRunAxis.setTickLabelRotation(resultCount >= 5 ? -35 : 0);
         chartScale.setX(scale);
         chartScale.setY(scale);
         chartViewport.setPrefViewportHeight(height * scale);
@@ -297,13 +364,44 @@ final class TrialComparisonPane extends VBox {
         page.scrollTo(chartPanel);
     }
 
+    private void jumpToLine() {
+        page.scrollTo(lineViewport);
+    }
+
+    private void updateFilterOptions() {
+        String currentDataset = dataset.getText();
+        String currentMetric = metric.getText();
+        var datasets = tracker.getAll().stream().map(e -> e.getDataset())
+                .filter(Objects::nonNull).map(Dataset::getId).distinct().sorted().toList();
+        var metrics = tracker.getAll().stream().flatMap(e -> e.getResults().stream())
+                .map(result -> result.getMetricName()).distinct().sorted().toList();
+        // Empty option means all datasets; entering a custom value remains possible.
+        var datasetOptions = new java.util.ArrayList<String>();
+        datasetOptions.add("");
+        datasetOptions.addAll(datasets);
+        if (!datasetChoices.getItems().equals(datasetOptions)) {
+            datasetChoices.getItems().setAll(datasetOptions);
+            datasetChoices.setValue(currentDataset);
+            dataset.setText(currentDataset);
+        }
+        var metricOptions = new java.util.ArrayList<>(metrics);
+        if (metricOptions.isEmpty()) metricOptions.add("accuracy");
+        if (!metricChoices.getItems().equals(metricOptions)) {
+            metricChoices.getItems().setAll(metricOptions);
+            metricChoices.setValue(currentMetric);
+            metric.setText(currentMetric);
+        }
+    }
+
     void refreshOnSelection() {
+        updateFilterOptions();
         if (!metric.getText().isBlank() || !table.getItems().isEmpty()) refresh();
     }
 
     void refresh() {
         if (isDisabled()) return;
         try {
+            updateFilterOptions();
             String metricName = metric.getText().strip();
             if (metricName.isEmpty()) throw new IllegalArgumentException("Enter a metric name.");
             String datasetId = matchingDatasetId(dataset.getText().strip());
@@ -359,13 +457,18 @@ final class TrialComparisonPane extends VBox {
         File destination = chooser.showSaveDialog(getScene().getWindow());
         if (destination == null) return;
         try {
-            ComparisonCsv.save(destination.toPath(), comparedMetric, table.getItems());
-            status.setText("Exported " + table.getItems().size() + " runs to " + destination.getAbsolutePath());
+            exportRankedTo(destination.toPath());
+            status.setText("Exported " + allRanked.size() + " runs to " + destination.getAbsolutePath());
         } catch (FileAlreadyExistsException error) {
             status.setText("Choose a new filename. The selected file already exists.");
         } catch (IOException error) {
             status.setText("Could not export the results: " + error.getMessage());
         }
+    }
+
+    void exportRankedTo(java.nio.file.Path destination) throws IOException {
+        // Export the entire ranking, not only the current table page.
+        ComparisonCsv.save(destination, comparedMetric, allRanked);
     }
 
     private boolean higherIsBetter() {
@@ -396,8 +499,8 @@ final class TrialComparisonPane extends VBox {
         if (repeatsOnly.isSelected()) {
             ranked = ranked.stream().filter(run -> repeatLabels.containsKey(run.experiment().getId())).toList();
         }
-        table.getItems().setAll(ranked);
-        table.setPrefHeight(36 + table.getFixedCellSize() * Math.clamp(ranked.size(), 3, 10));
+        allRanked = List.copyOf(ranked);
+        rankedPages.setRows(allRanked);
         String groups = repeated.stream().map(List::toString).collect(Collectors.joining(", "));
         repeats.setText(groups.isEmpty() ? "" : "Repeated configurations: " + groups);
         repeats.setManaged(!groups.isEmpty());
@@ -416,7 +519,8 @@ final class TrialComparisonPane extends VBox {
         runAxis.setCategories(FXCollections.observableArrayList(ranked.reversed().stream()
                 .map(run -> "#" + run.experiment().getId()).toList()));
         chart.setVisible(!ranked.isEmpty());
-        chartPair.setPrefHeight(Math.max(342, 40.0 * ranked.size() + 107));
+        resultCount = ranked.size();
+        lineViewport.setHvalue(0);
         layoutChart();
         if (ranked.isEmpty()) return ranked;
 

@@ -34,6 +34,10 @@ During the early stages, teammates shared their work directly with Abdurahman, w
 
 ## Compare trial examples
 
+**Measured benchmark library:** Open **Experiments → Load examples** and select Decision Tree, Neural Network, or all 30 experiments. These are actual deterministic training and held-out evaluation runs on the public Iris and Wine datasets, not results copied from papers or generated placeholders. See [sources, attribution, methodology, and reproduction](examples/EXAMPLE-SOURCES.md). Experiment IDs 1001–1030 identify these measurements. Use each dataset's `accuracy` or `loss` (held-out multiclass log loss; lower is better) to compare results. Comparisons across different datasets should not be interpreted as generalization superiority.
+
+The historical synthetic CSVs below remain source-repository test fixtures; they are not bundled in the portable app.
+
 Import [the two model examples](examples/model-examples.csv) and compare `IRIS` by `accuracy`. Run 401 is a decision tree with a maximum depth of 4. Run 402 is a neural network with 2 layers. Use the **Model type** filter to show either model.
 
 The synthetic [comparison CSV](examples/comparison-runs.csv) illustrates two datasets, an unlinked run, an unscored run, and repeated tree settings. Import it into a fresh SQLite archive to try these comparisons:
@@ -46,9 +50,9 @@ Metric names are case-insensitive. If a run has multiple entries for one metric,
 
 ## Run the portable Windows app
 
-Extract the entire Windows ZIP to a folder and open `MLTrack.exe`. Keep the extracted folders together. Java and JavaFX are included. MLTrack creates its archive at `%LOCALAPPDATA%\MLTrack\experiments.sqlite`. Try the sample CSVs in the `examples` folder through **Import runs**.
+Extract the entire Windows ZIP to a folder and open `MLTrack.exe`. Keep the extracted folders together. Java and JavaFX are included. MLTrack creates its archive at `%LOCALAPPDATA%\MLTrack\experiments.sqlite`. Choose **Load examples** to import one model type or both measured benchmark sets; the data and sources are also in the bundled `examples` folder.
 
-To bring over existing runs, go to **Experiments → Import runs** and choose your older MLTrack SQLite file. Look in the old project's working folder or at the path passed to the previous launcher, such as `out/demo.sqlite`. You can also import a CSV backup. Import copies runs into the current archive. A duplicate run ID or conflicting dataset name rejects the entire import.
+To bring over existing runs, go to **Experiments → Import runs** and choose your older MLTrack SQLite file. Look in the old project's working folder or at the path passed to the previous launcher, such as `out/demo.sqlite`. You can also import a CSV backup. Preview the incoming and existing counts; **Keep and import** preserves all saved runs and rejects conflicting IDs or dataset names. Unchanged bundled examples are skipped rather than duplicated. Select **Back up and replace** only if you intend to remove all existing experiments; confirm again, and MLTrack writes and validates a restorable backup in the archive's sibling `backups` folder before performing an atomic replacement. Cancellation, malformed or empty imports, or a failed backup never clear the current archive. To restore a backup, select it through Import runs; do not open untrusted CSV backups in a spreadsheet application.
 
 ## Requirements for building from source
 
@@ -102,7 +106,9 @@ Select a saved row to inspect its parameters and results.
 - Choose **Export archive** or console option **8** and give the backup a new filename. The backup contains all runs and their settings, metrics, and dataset links. To restore it, launch MLTrack with a new SQLite file path and import the backup.
 - **Export results** on the comparison tab still produces the ranked report. Use **Export archive** for a restorable copy.
 
-Open **Compare trials** to rank runs, then select **Jump to chart** for both charts. With only the comparison sample imported, try `IRIS` with `accuracy` and **Higher is better**. Runs 302, 301, 303, and 307 should appear in order, with 301 and 303 flagged as repeated configurations. **Ctrl + / Ctrl −** zooms the page, **Ctrl + 0** resets it, and the chart controls adjust chart zoom independently.
+Open **Compare trials**, choose saved dataset IDs and metric names from the editable dropdowns (or enter custom values), select the order and any cutoff, and rank runs. Select **Jump to chart** for the charts or **Jump to line** for the line graph. Small result sets sit side by side; larger ones stack, and the line graph grows horizontally while keeping a readable fixed height. Use its horizontal scrollbar or drag within it to view all points. Both saved and ranked tables show eight records per page, with visible range/total and Previous and Next controls. The surrounding page is the sole vertical scroll owner: vertical mouse-wheel/trackpad gestures over tables and charts move that page, and Page Up/Down or the always-visible Up/Down header buttons also navigate it. Horizontal line-chart navigation is retained. Every matching result still appears in the rank pages, charts and exported CSV report.
+
+In **Experiments**, Ctrl-click multiple rows or Shift-click a range. The visible selected count and **Clear selection** control show your selection; changing the search or table page clears it. Edit requires just one selected row. **Delete selected** lists the exact experiment IDs and names, defaults to Cancel, and creates a validated CSV archive backup before deleting all and only those rows in one transaction. With only the comparison sample imported, try `IRIS` with `accuracy` and **Higher is better**. Runs 302, 301, 303, and 307 should appear in order, with 301 and 303 flagged as repeated configurations. **Ctrl + / Ctrl −** zooms the page, **Ctrl + 0** resets it, and the chart controls adjust chart zoom independently.
 
 Choose **Export results** to save the current ranking to a new CSV file. It includes position, ID, experiment name, dataset ID, model, parameters, metric, and score. Choose a new filename for each export.
 

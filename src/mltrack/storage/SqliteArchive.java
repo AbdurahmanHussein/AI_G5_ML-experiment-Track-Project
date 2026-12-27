@@ -4,6 +4,9 @@ import mltrack.core.ExperimentTracker;
 import mltrack.model.*;
 
 import java.io.IOException;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -11,6 +14,9 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.Comparator;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 public final class SqliteArchive {
     private static final int SCHEMA_VERSION = 1;
@@ -75,6 +81,7 @@ public final class SqliteArchive {
     private Connection open() throws SQLException {
         Connection connection = DriverManager.getConnection("jdbc:sqlite:" + path.toAbsolutePath().toUri());
         try (var statement = connection.createStatement()) {
+            statement.execute("PRAGMA trusted_schema = OFF");
             statement.execute("PRAGMA foreign_keys = ON");
             return connection;
         } catch (SQLException error) {
@@ -194,12 +201,27 @@ public final class SqliteArchive {
     }
 
     public int importArchive(Path source, ExperimentTracker tracker) throws IOException, SQLException {
+        var runs = readArchive(source);
+        ExperimentTracker snapshot = new ExperimentTracker();
+        transaction(connection -> {
+            for (Experiment run : runs) writeRun(connection, run, INSERT_RUN, false);
+            load(connection, snapshot);
+        });
+        tracker.replaceWith(snapshot);
+        return runs.size();
+    }
+
+    private List<Experiment> readArchive(Path source) throws IOException, SQLException {
         if (!Files.isRegularFile(source)) throw new IOException("Select an existing SQLite archive.");
         if (Files.isSameFile(path, source)) throw new IOException("This archive is already open.");
 
         ExperimentTracker imported = new ExperimentTracker();
         String url = "jdbc:sqlite:" + source.toAbsolutePath().normalize().toUri() + "?mode=ro";
         try (Connection connection = DriverManager.getConnection(url)) {
+            try (var settings = connection.createStatement()) {
+                settings.execute("PRAGMA trusted_schema = OFF");
+                settings.execute("PRAGMA query_only = ON");
+            }
             connection.setAutoCommit(false);
             try (var statement = connection.createStatement();
                  var result = statement.executeQuery("PRAGMA user_version")) {
@@ -215,13 +237,147 @@ public final class SqliteArchive {
 
         var runs = imported.getAll();
         runs.sort(Comparator.comparingInt(Experiment::getId));
+        return runs;
+    }
+
+    /** Validated import records are kept in memory; preview and application use the same records. */
+    public static final class ImportPlan {
+        private final List<Experiment> runs;
+        private final boolean examples;
+
+        private ImportPlan(List<Experiment> runs, boolean examples) {
+            this.runs = List.copyOf(runs);
+            this.examples = examples;
+        }
+    }
+
+    public record ImportPreview(int incoming, int existing, int alreadyPresent,
+                                int idConflicts, List<String> archiveSignature) {}
+    public record ImportResult(int imported, int skipped, Path backup) {}
+
+    public ImportPlan prepareImport(Path source) throws IOException, SQLException {
+        var runs = source.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".csv")
+                ? new ExperimentCsv(source).readRows().stream().map(ExperimentCsv.RunRow::experiment).toList()
+                : readArchive(source);
+        return validatedPlan(runs, false);
+    }
+
+    public ImportPlan prepareExamples(boolean trees, boolean networks) throws IOException {
+        if (!trees && !networks) throw new IOException("Choose at least one model type.");
+        List<Experiment> records = new ArrayList<>();
+        if (trees) addExamples(records, "decision-tree-examples.csv");
+        if (networks) addExamples(records, "neural-network-examples.csv");
+        return validatedPlan(records, true);
+    }
+
+    private static void addExamples(List<Experiment> records, String filename) throws IOException {
+        var stream = SqliteArchive.class.getResourceAsStream("/mltrack/examples/" + filename);
+        // Source-tree runs without a packaging step can use the same checked-in example file.
+        if (stream == null) stream = Files.newInputStream(Path.of("examples", filename));
+        for (var row : ExperimentCsv.readRows(new BufferedReader(
+                new InputStreamReader(stream, StandardCharsets.UTF_8)))) {
+            records.add(row.experiment());
+        }
+    }
+
+    private static ImportPlan validatedPlan(List<Experiment> records, boolean examples) throws IOException {
+        if (records.isEmpty()) throw new IOException("No experiments to import. The current archive is unchanged.");
+        ExperimentTracker validated = new ExperimentTracker();
+        try {
+            for (Experiment run : records) {
+                ExperimentValidation.date(run.getDate());
+                if (run.getModel() instanceof DecisionTree tree)
+                    ExperimentValidation.positiveSize(tree.getMaxDepth(), "Max depth");
+                if (run.getModel() instanceof NeuralNetwork network)
+                    ExperimentValidation.positiveSize(network.getLayers(), "Number of layers");
+                for (Parameter parameter : run.getParameters()) {
+                    if (!Double.isFinite(parameter.getValue())) throw new IllegalArgumentException("Non-finite parameter");
+                }
+                for (EvaluationResult metric : run.getResults()) {
+                    if (!Double.isFinite(metric.getValue())) throw new IllegalArgumentException("Non-finite metric");
+                }
+                // The application's CSV backup format is deliberately one row per experiment.
+                String serialized = ExperimentCsv.encode(run);
+                if (serialized.contains("\n") || serialized.contains("\r"))
+                    throw new IllegalArgumentException("Multiline experiment fields are unsupported");
+                if (!validated.addExperiment(run)) throw new IllegalArgumentException("Duplicate ID " + run.getId());
+            }
+        } catch (IllegalArgumentException error) {
+            throw new IOException("Invalid import: " + error.getMessage(), error);
+        }
+        return new ImportPlan(records, examples);
+    }
+
+    public ImportPreview previewImport(ImportPlan plan, ExperimentTracker current) {
+        int identical = 0;
+        int conflicts = 0;
+        for (Experiment run : plan.runs) {
+            Experiment prior = current.findById(run.getId());
+            if (prior == null) continue;
+            if (plan.examples && ExperimentCsv.encode(prior).equals(ExperimentCsv.encode(run))) identical++;
+            else conflicts++;
+        }
+        List<String> signature = current.getAll().stream().sorted(Comparator.comparingInt(Experiment::getId))
+                .map(ExperimentCsv::encode).toList();
+        return new ImportPreview(plan.runs.size(), signature.size(), identical, conflicts, signature);
+    }
+
+    /** Replace only after the preview is accepted and a restorable CSV backup is saved.
+     *  The delete and all inserts share one SQLite transaction; cancellation simply never calls this method.
+     */
+    public ImportResult applyImport(ImportPlan plan, ImportPreview accepted, boolean replace,
+                                    ExperimentTracker tracker) throws SQLException {
         ExperimentTracker snapshot = new ExperimentTracker();
+        ImportResult[] receipt = new ImportResult[1];
         transaction(connection -> {
-            for (Experiment run : runs) writeRun(connection, run, INSERT_RUN, false);
+            ExperimentTracker current = new ExperimentTracker();
+            load(connection, current);
+            if (!previewImport(plan, current).equals(accepted)) {
+                throw new SQLException("The archive changed since the preview. Please reopen the import.");
+            }
+            Path backup = null;
+            if (replace && accepted.existing() > 0) {
+                Path folder = path.resolveSibling("backups");
+                try {
+                    Files.createDirectories(folder);
+                    backup = folder.resolve("before-replace-" + UUID.randomUUID() + ".csv");
+                    // Confirm the existing records can be restored through the same CSV parser
+                    // before deleting anything. A validation error leaves the archive intact.
+                    validatedPlan(current.getAll(), false);
+                    new ExperimentCsv(backup).saveNew(current);
+                    var restored = new ExperimentTracker();
+                    new ExperimentCsv(backup).load(restored);
+                    if (!previewImport(plan, restored).equals(accepted)) {
+                        throw new IOException("Backup differs from the current archive.");
+                    }
+                } catch (IOException error) {
+                    throw new SQLException("Backup failed; no experiments were cleared.", error);
+                }
+                try (var statement = connection.createStatement()) {
+                    statement.executeUpdate("DELETE FROM experiments");
+                    removeUnusedDatasets(connection);
+                }
+            }
+            if (!replace && accepted.idConflicts() > 0) {
+                throw new SQLException("Existing experiment IDs conflict. Nothing was imported or overwritten.");
+            }
+            int imported = 0;
+            int skipped = 0;
+            for (Experiment run : plan.runs) {
+                Experiment prior = current.findById(run.getId());
+                if (!replace && plan.examples && prior != null
+                        && ExperimentCsv.encode(prior).equals(ExperimentCsv.encode(run))) {
+                    skipped++;
+                    continue;
+                }
+                writeRun(connection, run, INSERT_RUN, false);
+                imported++;
+            }
             load(connection, snapshot);
+            receipt[0] = new ImportResult(imported, skipped, backup);
         });
         tracker.replaceWith(snapshot);
-        return runs.size();
+        return receipt[0];
     }
 
     public void exportCsv(Path destination) throws IOException, SQLException {
@@ -238,6 +394,61 @@ public final class SqliteArchive {
             }
             removeUnusedDatasets(connection);
         });
+    }
+
+    /** Delete exactly the selected, confirmed records after a verified restorable backup.
+     * A stale selection, backup error or failed SQL write leaves the archive unchanged.
+     */
+    public Path deleteSelected(List<Experiment> selected, ExperimentTracker tracker) throws SQLException {
+        if (selected.isEmpty()) throw new SQLException("Select experiments first.");
+        List<Experiment> confirmed = List.copyOf(selected);
+        if (confirmed.stream().map(Experiment::getId).distinct().count() != confirmed.size()) {
+            throw new SQLException("Duplicate selected IDs.");
+        }
+        List<String> expected = confirmed.stream().map(ExperimentCsv::encode).toList();
+        ExperimentTracker snapshot = new ExperimentTracker();
+        Path[] receipt = new Path[1];
+        transaction(connection -> {
+            ExperimentTracker current = new ExperimentTracker();
+            load(connection, current);
+            for (int i = 0; i < confirmed.size(); i++) {
+                Experiment saved = current.findById(confirmed.get(i).getId());
+                if (saved == null || !ExperimentCsv.encode(saved).equals(expected.get(i))) {
+                    throw new SQLException("Selected records changed. Refresh the archive before deleting.");
+                }
+            }
+            try {
+                Path folder = Files.createDirectories(path.resolveSibling("backups"));
+                Path backup = folder.resolve("before-delete-" + UUID.randomUUID() + ".csv");
+                validatedPlan(current.getAll(), false);
+                new ExperimentCsv(backup).saveNew(current);
+                ExperimentTracker restored = new ExperimentTracker();
+                new ExperimentCsv(backup).load(restored);
+                if (!archiveSignature(current).equals(archiveSignature(restored))) {
+                    throw new IOException("Backup differs from the current archive.");
+                }
+                receipt[0] = backup;
+            } catch (IOException error) {
+                throw new SQLException("Backup failed; no experiments were deleted.", error);
+            }
+            try (var statement = connection.prepareStatement("DELETE FROM experiments WHERE id=?")) {
+                for (Experiment run : confirmed) {
+                    statement.setInt(1, run.getId());
+                    if (statement.executeUpdate() != 1) {
+                        throw new SQLException("Experiment no longer exists: " + run.getId());
+                    }
+                }
+            }
+            removeUnusedDatasets(connection);
+            load(connection, snapshot);
+        });
+        tracker.replaceWith(snapshot);
+        return receipt[0];
+    }
+
+    private static List<String> archiveSignature(ExperimentTracker data) {
+        return data.getAll().stream().sorted(Comparator.comparingInt(Experiment::getId))
+                .map(ExperimentCsv::encode).toList();
     }
 
     private static void saveDataset(Connection connection, Dataset dataset) throws SQLException {
