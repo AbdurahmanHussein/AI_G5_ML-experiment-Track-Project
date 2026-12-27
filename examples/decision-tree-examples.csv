@@ -1,0 +1,16 @@
+Experiment ID,Experiment name,Model type,Model name,Max depth,Layers,Date,Parameters,Results,Dataset ID,Dataset name
+1001,Iris tree depth 1 leaf 1,Decision Tree,CART Gini,1,,2026-12-27,split_seed=42;train_size=120;test_size=30;min_samples_leaf=1;laplace_alpha=1,accuracy=0.66666667;loss=0.48605504,IRIS,Iris
+1002,Iris tree depth 2 leaf 1,Decision Tree,CART Gini,2,,2026-12-27,split_seed=42;train_size=120;test_size=30;min_samples_leaf=1;laplace_alpha=1,accuracy=0.96666667;loss=0.15982524,IRIS,Iris
+1003,Iris tree depth 2 leaf 4,Decision Tree,CART Gini,2,,2026-12-27,split_seed=42;train_size=120;test_size=30;min_samples_leaf=4;laplace_alpha=1,accuracy=0.96666667;loss=0.15982524,IRIS,Iris
+1004,Iris tree depth 3 leaf 1,Decision Tree,CART Gini,3,,2026-12-27,split_seed=42;train_size=120;test_size=30;min_samples_leaf=1;laplace_alpha=1,accuracy=1.00000000;loss=0.08098051,IRIS,Iris
+1005,Iris tree depth 3 leaf 5,Decision Tree,CART Gini,3,,2026-12-27,split_seed=42;train_size=120;test_size=30;min_samples_leaf=5;laplace_alpha=1,accuracy=1.00000000;loss=0.10937258,IRIS,Iris
+1006,Iris tree depth 4 leaf 2,Decision Tree,CART Gini,4,,2026-12-27,split_seed=42;train_size=120;test_size=30;min_samples_leaf=2;laplace_alpha=1,accuracy=0.96666667;loss=0.10374281,IRIS,Iris
+1007,Iris tree depth 5 leaf 3,Decision Tree,CART Gini,5,,2026-12-27,split_seed=42;train_size=120;test_size=30;min_samples_leaf=3;laplace_alpha=1,accuracy=1.00000000;loss=0.07367428,IRIS,Iris
+1008,Iris tree depth 6 leaf 1,Decision Tree,CART Gini,6,,2026-12-27,split_seed=42;train_size=120;test_size=30;min_samples_leaf=1;laplace_alpha=1,accuracy=0.96666667;loss=0.10329267,IRIS,Iris
+1009,Wine tree depth 1 leaf 1,Decision Tree,CART Gini,1,,2026-12-27,split_seed=42;train_size=142;test_size=36;min_samples_leaf=1;laplace_alpha=1,accuracy=0.66666667;loss=0.72927873,WINE,Wine
+1010,Wine tree depth 2 leaf 1,Decision Tree,CART Gini,2,,2026-12-27,split_seed=42;train_size=142;test_size=36;min_samples_leaf=1;laplace_alpha=1,accuracy=0.86111111;loss=0.47385776,WINE,Wine
+1011,Wine tree depth 2 leaf 4,Decision Tree,CART Gini,2,,2026-12-27,split_seed=42;train_size=142;test_size=36;min_samples_leaf=4;laplace_alpha=1,accuracy=0.86111111;loss=0.47385776,WINE,Wine
+1012,Wine tree depth 3 leaf 1,Decision Tree,CART Gini,3,,2026-12-27,split_seed=42;train_size=142;test_size=36;min_samples_leaf=1;laplace_alpha=1,accuracy=0.91666667;loss=0.31841138,WINE,Wine
+1013,Wine tree depth 3 leaf 5,Decision Tree,CART Gini,3,,2026-12-27,split_seed=42;train_size=142;test_size=36;min_samples_leaf=5;laplace_alpha=1,accuracy=0.88888889;loss=0.36710662,WINE,Wine
+1014,Wine tree depth 4 leaf 2,Decision Tree,CART Gini,4,,2026-12-27,split_seed=42;train_size=142;test_size=36;min_samples_leaf=2;laplace_alpha=1,accuracy=0.88888889;loss=0.29738693,WINE,Wine
+1015,Wine tree depth 5 leaf 3,Decision Tree,CART Gini,5,,2026-12-27,split_seed=42;train_size=142;test_size=36;min_samples_leaf=3;laplace_alpha=1,accuracy=0.91666667;loss=0.37027830,WINE,Wine
