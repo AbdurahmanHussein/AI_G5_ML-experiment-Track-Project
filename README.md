@@ -1,13 +1,27 @@
-# MLTrack
+# MLTrack (ማለTrack)
 
-MLTrack is a Java desktop application for recording and comparing machine learning experiments. Use the console or JavaFX interface to save model settings and evaluation scores, link runs to datasets, and revisit results in the same local SQLite archive.
+MLTrack is a Java desktop application for recording and comparing machine learning experiments. Use the console or JavaFX interface to save model settings and evaluation scores, link runs to datasets, and revisit results in the same local SQLite archive. It tracks and compares recorded experiments; it is not a general-purpose model-training platform.
+
+Developed by Group 5 at Shaggar Institute of Technology for the CS 2010 Object-Oriented Programming final project, Fall 2026.
+
+## Download for Windows
+
+[**Download MLTrack v1.0.0-rc.5**](https://github.com/AbdurahmanHussein/AI_G5_ML-experiment-Track-Project/releases/download/v1.0.0-rc.5/MLTrack-Windows-v1.0.0-rc.5.zip) · [Release notes and SHA-256 checksum](https://github.com/AbdurahmanHussein/AI_G5_ML-experiment-Track-Project/releases/tag/v1.0.0-rc.5)
+
+This is the presentation **pre-release**, not the final stable version. Extract the entire ZIP into a new folder and open `MLTrack.exe`. Keep its `app` and `runtime` folders together; no separate Java installation is required.
+
+Start with **Load examples** (30 measured Iris and Wine benchmark runs). Use Previous/Next to browse Saved runs; scroll the surrounding page with the wheel, the Up/Down header controls, or Page Up/Down. Comparison charts and exports cover all matching runs, not merely the visible page.
+
+[RC5 verification and known limitations](docs/qa/rc5-release-verification.md).
 
 ## Features
 
-- Add, view, search, edit, and delete experiment records in the console or JavaFX, with confirmation before deletion.
+- Add, view, search, edit, and delete experiment records in the console or JavaFX; the desktop supports multi-selection with an exact confirmation list and validated backup before deletion.
 - Record decision tree or neural network settings, parameters, and multiple evaluation metrics. Reuse dataset IDs when entering runs.
 - Rank trials by a selected metric and view the results in a table, bar chart, and line chart. Filters cover dataset, score, run ID or name, model type, and repeated configurations.
-- Import legacy and current MLTrack CSV files, export a full archive backup, and restore it into a fresh SQLite database.
+- Load 30 reproducible measured Iris and Wine experiments, separately by model type or together.
+- Preview imports, keep existing records or explicitly back up and replace them transactionally. Import current/legacy MLTrack CSV and SQLite archives; export and restore full backups.
+- Paginated saved and ranked tables, dataset and metric dropdowns, adaptive bar/line charts, and independent chart navigation.
 - Export the current JavaFX ranking as a CSV report for analysis in a spreadsheet or another tool.
 
 ## Project structure
@@ -22,6 +36,8 @@ MLTrack is a Java desktop application for recording and comparing machine learni
 All six team members worked together on the initial MLTrack code. Abdurahman collected the team's files and used Copilot in VS Code to commit and push them. GitHub lists Copilot as a co-author on the [initial commit](https://github.com/AbdurahmanHussein/AI_G5_ML-experiment-Track-Project/commit/cfc3d8a).
 
 During the early stages, teammates shared their work directly with Abdurahman, who integrated and pushed it to the team repository. Later in development, after the instructor asked everyone to commit and push from their own accounts, team members submitted work through individual commits and pull requests.
+
+**AI assistance disclosure:** ChatGPT/Codex assisted with the pre-release integration, benchmark reproduction script, source modifications, debugging, and automated regression tests. The project coordinator directed the updates, inspected behavior, and exercised the exact packaged application. This assistance is recorded in the RC5 commit history; original team contributions and verification records remain credited below. Instructor feedback and any course-specific requirements will be addressed before the final submission.
 
 | Team member | Contributions |
 | --- | --- |
@@ -56,8 +72,8 @@ To bring over existing runs, go to **Experiments → Import runs** and choose yo
 
 ## Requirements for building from source
 
-- JDK 21 as the team baseline. The build targets Java 21.
-- JavaFX 21 for the graphical interface. The console runs with the JDK and SQLite driver's JAR.
+- JDK 21 is the team source baseline. Application classes target Java 21.
+- Use a JavaFX SDK compatible with your installed JDK; the console needs only the JDK and SQLite driver. The verified Windows RC5 package bundles JDK and JavaFX **27.0.1.1**.
 - The [Xerial SQLite JDBC driver](https://github.com/xerial/sqlite-jdbc) provides the connection to SQLite. The setup command downloads and verifies version 3.55.0.0.
 
 ## Run locally
@@ -98,7 +114,7 @@ Select a saved row to inspect its parameters and results.
 
 - Type part of an experiment or model name into **Search** to filter the saved-runs table. Clear it to see every run.
 - Select a row and click **Edit**. The form opens with the saved fields and keeps the experiment ID fixed. Click **Save changes** to persist the edit or **Cancel edit** to discard it.
-- Select a row and click **Delete**. The confirmation shows the experiment ID and name. Choose **Delete** only when that is the run you want removed.
+- Ctrl-click separate rows or Shift-click a range within the current page and click **Delete selected**. The confirmation lists exactly those records; **Cancel** leaves them untouched. Confirm **Back up and delete selected** only when all listed rows are intended for removal. Page and search changes clear selections.
 
 ## Import and back up an archive
 
@@ -110,7 +126,7 @@ Open **Compare trials**, choose saved dataset IDs and metric names from the edit
 
 In **Experiments**, Ctrl-click multiple rows or Shift-click a range. The visible selected count and **Clear selection** control show your selection; changing the search or table page clears it. Edit requires just one selected row. **Delete selected** lists the exact experiment IDs and names, defaults to Cancel, and creates a validated CSV archive backup before deleting all and only those rows in one transaction. With only the comparison sample imported, try `IRIS` with `accuracy` and **Higher is better**. Runs 302, 301, 303, and 307 should appear in order, with 301 and 303 flagged as repeated configurations. **Ctrl + / Ctrl −** zooms the page, **Ctrl + 0** resets it, and the chart controls adjust chart zoom independently.
 
-Choose **Export results** to save the current ranking to a new CSV file. It includes position, ID, experiment name, dataset ID, model, parameters, metric, and score. Choose a new filename for each export.
+Choose **Export results** to save the entire current ranking to a new CSV file, regardless of the current table page. It includes position, ID, experiment name, dataset ID, model, parameters, metric, and score. Choose a new filename for each export. Only import archives from trusted sources; CSV cells can contain user-supplied text, so use an appropriate import workflow rather than executing formulas from unknown CSV files.
 
 In the console, update an experiment with option **4**, then select the field to edit. Field **6** links or changes the dataset. Option **5** displays the selected experiment and asks you to type `yes` before deleting it.
 
@@ -140,8 +156,9 @@ From PowerShell at the repository root, use the [JUnit Console Launcher](https:/
 $junit = 'out/junit-platform-console-standalone-1.13.4.jar'
 Invoke-WebRequest 'https://repo.maven.apache.org/maven2/org/junit/platform/junit-platform-console-standalone/1.13.4/junit-platform-console-standalone-1.13.4.jar' -OutFile $junit
 $cp = "$junit;out/sqlite/sqlite-jdbc-3.55.0.0.jar"
-javac --release 21 -cp $cp -sourcepath src -d out/test tests/mltrack/storage/SqliteArchiveTest.java
-java --enable-native-access=ALL-UNNAMED -cp "out/test;$cp" org.junit.platform.console.ConsoleLauncher execute --select-class mltrack.storage.SqliteArchiveTest --fail-if-no-tests
+$tests = (Get-ChildItem tests/mltrack/storage -Filter '*.java' -File).FullName
+javac --release 21 -cp $cp -sourcepath src -d out/test $tests
+java --enable-native-access=ALL-UNNAMED -jar $junit execute --class-path "out/test;out/sqlite/sqlite-jdbc-3.55.0.0.jar" --scan-class-path --fail-if-no-tests
 ```
 
 ## Example workflow
